@@ -1,6 +1,6 @@
 # Fixture support matrix
 
-Generated 2026-11-22 by `tools/fixture-matrix.py` from the amaran Desktop app's own tables (`product.json`, `fixture_config.json`, app bundle v1.1.03). Regenerate after an app update or a new test; edit the `TESTED` table in the script, never this file.
+Generated 2026-11-29 by `tools/fixture-matrix.py` from the amaran Desktop app's own tables (`product.json`, `fixture_config.json`, app bundle v1.1.03). Regenerate after an app update or a new test; edit the `TESTED` table in the script, never this file.
 
 **How to read it.** amble-home speaks the mesh's generic light commands (on/off, brightness, color temperature, HSI color, green/magenta, status). Any fixture that the app table says supports one of those should work the same way the tested ones do: the protocol does not change per model, only the capability flags. Effects, per-pixel control, gels and motion are app features and are not mapped (standing rule 3: the amaran app stays the source of truth for the mesh; HA scenes cover the rest).
 
@@ -12,14 +12,14 @@ Generated 2026-11-22 by `tools/fixture-matrix.py` from the amaran Desktop app's 
 | Expected | capability flags match a tested fixture; nobody has driven one through amble-home yet |
 | Unknown | the app table has no capability entry; the importer falls back to on/off and brightness |
 
-Counts: Production 7, Tested 4, Expected 69, Unknown 14 (94 fixtures).
+Counts: Production 7, Tested 6, Expected 67, Unknown 14 (94 fixtures).
 
 | Series | Model | Code | HW | Family | amble-home maps | Not mapped | Status | Note |
 |---|---|---|---|---|---|---|---|---|
 | Accent | B7c | 04005 | 1.0, 2.0, 3.0 | color (HSI) | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects | **Production** | studio bulb (B7c); paired in the amaran app after the studio was live, imported through the account door with Refresh on the running production box, then from HA on/off, brightness across the range and a range of colors; 2026-11-04 |
 | COB Lights | amaran 100d | 40025 | 1.0 | single color | on/off, brightness | effects | **Tested** | two units ran the author's studio daily through an amble-home box from 2026-10-27 to 2026-11-22; since replaced |
 | COB Lights | amaran 100d S | 400N5 | 1.0 | single color | on/off, brightness | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
-| COB Lights | amaran 100x | 40035 | 1.0 | bi-color (CCT) | on/off, brightness, CCT 2700–6500 K | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
+| COB Lights | amaran 100x | 40035 | 1.0 | bi-color (CCT) | on/off, brightness, CCT 2700–6500 K | effects | **Tested** | reported by a user (#4, 2026-11-29): release 1.1.5 on a Freenove ESP32-S3, imported through the account door, then from HA on/off, brightness 1–100 %, CCT 2700–6500 K and a quick run of brightness changes, each read back from the fixture |
 | COB Lights | amaran 100x S | 400O5 | 1.0 | bi-color (CCT) | on/off, brightness, CCT 2700–6500 K | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | COB Lights | amaran 150c | 400J5 | 1.0 | color (HSI) | on/off, brightness, CCT 2500–7500 K, HSI color, green/magenta | effects | **Tested** | ran the author's studio daily through an amble-home box from 2026-10-27 to 2026-11-16; since replaced |
 | COB Lights | amaran 200c | 400R5 | 1.0 | color (HSI) | on/off, brightness, CCT 2500–7500 K, HSI color, green/magenta | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
@@ -72,7 +72,7 @@ Counts: Production 7, Tested 4, Expected 69, Unknown 14 (94 fixtures).
 | Light Storm | LS 60x | 00085 | 1.0, 1.1, 2.0 | bi-color (CCT) | on/off, brightness, CCT 2700–6500 K | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Light Storm | LS C300d II | 00005 | 1.0 | single color | on/off, brightness | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Mini | MC | 05006 | 1.2 | color (HSI) | on/off, brightness, CCT 3200–6500 K, HSI color | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
-| Mini | MC | 05008 | 1.0 | color (HSI) | on/off, brightness, CCT 3200–6500 K, HSI color | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
+| Mini | MC | 05008 | 1.0 | color (HSI) | on/off, brightness, CCT 3200–6500 K, HSI color | effects | **Tested** | reported by a user (#4, 2026-11-29): release 1.1.5 on a Freenove ESP32-S3, imported through the account door, then from HA on/off, brightness 1–100 %, CCT 3200–6500 K, HSI colors and a quick run of brightness changes, each read back from the fixture |
 | Mini | MC | 05005 | 1.3, 2.0 | color (HSI) | on/off, brightness, CCT 3200–6500 K, HSI color | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Mini | MC | 05007 | 1.1 | color (HSI) | on/off, brightness, CCT 3200–6500 K, HSI color | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Mini | MC Pro | 05010 | 1.0 | color (HSI) | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |

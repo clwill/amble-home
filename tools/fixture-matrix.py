@@ -28,6 +28,8 @@ TESTED = {
     "401C5": ("production", "studio key (Halo 100x); imported through the account door on the running production box, then from HA on/off, brightness 1–100 %, CCT 2700–6500 K, each read back from the fixture; 2026-11-22"),
     "401B5": ("production", "studio fill (Halo 60x); imported through the account door on the running production box, then from HA on/off, brightness 1–100 %, CCT 2700–6500 K, each read back from the fixture; 2026-11-22"),
     "400Z5": ("tested", "Verge Max: imported through the account door, then from HA on/off, brightness 1–100 %, CCT 2700/5000/6500 K, each read back; 2026-10-29"),
+    "40035": ("tested", "reported by a user (#4, 2026-11-29): release 1.1.5 on a Freenove ESP32-S3, imported through the account door, then from HA on/off, brightness 1–100 %, CCT 2700–6500 K and a quick run of brightness changes, each read back from the fixture"),
+    "05008": ("tested", "reported by a user (#4, 2026-11-29): release 1.1.5 on a Freenove ESP32-S3, imported through the account door, then from HA on/off, brightness 1–100 %, CCT 3200–6500 K, HSI colors and a quick run of brightness changes, each read back from the fixture"),
 }
 EXPECTED_SOON = {  # exact model name -> note; on order or arriving, a row people can watch
 }
