@@ -16,6 +16,20 @@ Durable rationale for amble-home. Check here before questioning why something is
 
 ---
 
+## 2026-11-29 — Release builds encrypt the native API with a key Home Assistant provisions
+
+**Decision (proposed in the PR from switch180:api-encryption; Chris to accept).** The two release configs include `amble-home.encryption.yaml`: `api: encryption: {}` with no key, plus a 30-minute `provisioning:` window. The bench config does not include it.
+
+**Why.** Without encryption any host on the LAN can open the native API, drive every fixture and press Restart. A keyless block keeps one image for every box and still gives each box its own key: Home Assistant (2026.11) generates a 32-byte key when it first connects to a device that reports `api_encryption_provisionable`, sends it over a zero-key Noise session, and stores it in the config entry and in `esphome.encryption_keys`. The box saves it and from then on refuses plaintext and zero-key sessions. Boxes already in Home Assistant get a key the same way on their first reconnect after updating, because Home Assistant runs this check on every connect. An erase removes the key from the box. Home Assistant then marks the entry for attention: its Reconfigure prompt says the device "disabled transport encryption". One Submit, and Home Assistant hands the box its stored key again: the same entry, device and entity IDs, encrypted again (tested 2026-11-30 on an S3 erased and flashed from the flasher page). This is the pattern ESPHome's own Home Assistant Voice PE ships. Tools that use the API directly (`tools/api-light.py`) read the key from `AMBLE_ENCRYPTION_KEY`.
+
+**Network OTA is unchanged.** With a runtime key, `ota: platform: esphome` offers Noise but still accepts plaintext uploads, and ESPHome refuses `ota: encryption:` without a build-time key. That is how Voice PE, Apollo and ESPHome Web ship; `esphome upload` keeps working.
+
+**Rejected.** *A key in the YAML:* every box would share one public key. *An API password:* removed from ESPHome in 2026.1.0.
+
+**Revisit if** ESPHome removes plaintext from keyless devices as its source announces (after 2027.2.0): a box whose Home Assistant is too old to provision a key would then be unreachable until Home Assistant is updated. Also revisit the `provisioning:` window (30 minutes, which also closes the setup access point; Voice PE ships without one) if strangers report boxes that stop answering during setup.
+
+---
+
 ## 2026-11-27 — No fine brightness control; a light is a standard Home Assistant light
 
 **Decision (Chris, on #12).** amble-home does not add a separate 0.1 % brightness control beside each light. Every fixture stays a standard Home Assistant light with the standard brightness slider and nothing else for brightness.

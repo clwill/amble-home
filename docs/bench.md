@@ -28,7 +28,7 @@ The browser flasher (ESP Web Tools) hits the same trap: its reset after a succes
 
 Every box is `amble-home-xxxxxx` (the last six digits of its hardware address); `amble-home.local` is an alias that any box up will answer, so with two boxes up address them by full name or IP (`python3 -c "import socket; print(socket.getaddrinfo('amble-home-xxxxxx.local', 80)[0][4][0])"`; `dns-sd` never exits, and the lookup can take five seconds, so give `curl` a longer timeout).
 
-Bench work: `esphome run amble-home.dev.yaml --device <ip>` over the air (or `esphome upload ... --device /dev/cu.usbmodemNNN` over USB, then a reset: the trap above), logs over the network (`esphome logs amble-home.dev.yaml --device <ip>`), and the light driven over the native API (`aioesphomeapi`; the dev build's API has no encryption key) or from Home Assistant if the board is in it. The spare fixture stays off at the end of a session.
+Bench work: `esphome run amble-home.dev.yaml --device <ip>` over the air (or `esphome upload ... --device /dev/cu.usbmodemNNN` over USB, then a reset: the trap above), logs over the network (`esphome logs amble-home.dev.yaml --device <ip>`), and the light driven over the native API (`aioesphomeapi`; the dev build's API has no encryption key, while a release box's API is encrypted with the key Home Assistant set: export it as `AMBLE_ENCRYPTION_KEY` for `tools/api-light.py`) or from Home Assistant if the board is in it. The spare fixture stays off at the end of a session.
 
 ## A production box beside a dev board
 
