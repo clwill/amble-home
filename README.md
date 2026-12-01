@@ -1,6 +1,6 @@
 # amble-home
 
-**Amaran BLE for ESPHome.** Put your amaran (Aputure) Bluetooth-mesh studio lights into Home Assistant as real devices, on a $13 ESP32 board. From a bare board in its plastic bag to lights in Home Assistant takes under ten minutes, all from your browser, with nothing to install on a computer.
+**Amaran BLE for ESPHome.** Put your amaran Bluetooth-mesh studio lights into Home Assistant as real devices, on a $13 ESP32 board. From a bare board in its plastic bag to lights in Home Assistant takes under ten minutes, all from your browser, with nothing to install on a computer.
 
 - **Flash it from your browser.** Plug the board in, press Install, join your Wi-Fi from the same page, then open the amble-home box with one click.
 - **Import your fixtures** by signing in to your amaran account on the amble-home box's own page, or by handing it the amaran desktop app's database. Your mesh keys travel from your browser to the amble-home box on your own network and nowhere else.
@@ -18,7 +18,7 @@ The amaran app is great at what it does but controlling the lights outside of it
 ## What you need
 
 - An **ESP32-S3 or ESP32-C6 board** with 8 MB of flash and a native USB port. The [Boards](https://github.com/clwill/amble-home/wiki/Boards) page lists the five that have run the whole path, what else should work, and what will not. The classic ESP32 is not supported.
-- Your **amaran account**, the one your lights are registered to, or the amaran desktop app signed in to it. The [Lights](https://github.com/clwill/amble-home/wiki/Lights) page says which fixtures are known to work.
+- Your **amaran account**, the one your lights are registered to, or the amaran desktop app signed in to it. The [Lights](https://github.com/clwill/amble-home/wiki/Lights) page says which fixtures are known to work. amble-home is built and tested for amaran lights; Aputure lights that pair in the amaran app may work, and a couple do, but they are not promised.
 - **Home Assistant** with the ESPHome integration, which is built in.
 - A computer with **Chrome or Edge** for the one-time flash. Everything after that works from any browser or phone.
 

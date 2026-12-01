@@ -4,6 +4,18 @@ Durable rationale for amble-home. Check here before questioning why something is
 
 ---
 
+## 2026-12-01 — The project is for amaran lights; Aputure lights may work and are not promised; the box keeps its own address
+
+**Decision (Chris, on #18 and PR #19).** amble-home is built and tested for amaran lights with Home Assistant: the name is Amaran BLE, and Home Assistant is a home product. Aputure and SGC lights that the amaran app can pair share many of the same commands and may work, but nothing is promised for them. The fixture matrix lists them as *Untested* instead of *Expected*, keeps the two Aputure models that are proven (the Accent B7c in Chris's studio and the MC from a user's report) and lists the MT Pro as *Reported not working*. The box keeps sending from its own mesh address (decision 2026-10-27); the build option in PR #19 that makes it send as the amaran app is not taken.
+
+**Why.** Every model proven so far but two is an amaran light, and Chris reports that the broad set of amaran models in his studio all work on the latest fixture firmware (his report, 2026-12-01). The Aputure record is two models working and one not, with 13 that the app's tables do not even describe, so "every amaran and Aputure light should work" promised more than the evidence holds. The MT Pro, by its reporter's account, has never obeyed the box: on older firmware the box could not hear it, and on current firmware it answers status requests and ignores commands unless they come from the app's address. Why is not known. Sending as the app means two senders on one mesh address, which the 2026-10-27 decision ruled out because it weakens the mesh's encryption and can make lights ignore one of the two. The reporter's test found the app still worked afterwards (one on/off each on two lights, from a fresh app install); pairing a new light and updating fixture firmware in that mode are untested. Nobody on the project has an MT Pro, and the mode cannot be tried on the studio mesh without risking it. A build option also cannot reach the ready-made images most people install.
+
+**Rejected.** *The sole-controller build option (PR #19):* the reasons above. *Sending as the app only to lights that need it:* still two senders on one address. *Dropping Aputure rows from the matrix:* the amaran app pairs them and some work; saying "untested" is more useful than silence. *Telling Aputure owners to use Sidus Link instead:* Sidus Link does not put a light into Home Assistant.
+
+**Revisit if** an amaran light is found that obeys only the app's address, or amaran firmware changes that way: the own-address strategy is then reconsidered, as a warned choice on the box's own page, with such a light on the bench. Reports that move Aputure rows to Tested are welcome at any time and do not change the scope.
+
+---
+
 ## 2026-11-27 — No fine brightness control; a light is a standard Home Assistant light
 
 **Decision (Chris, on #12).** amble-home does not add a separate 0.1 % brightness control beside each light. Every fixture stays a standard Home Assistant light with the standard brightness slider and nothing else for brightness.

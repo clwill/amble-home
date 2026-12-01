@@ -24,7 +24,7 @@ TESTED = {
     "400J5": ("tested", "ran the author's studio daily through an amble-home box from 2026-10-27 to 2026-11-16; since replaced"),
     "40085": ("production", "studio hair light; daily HA use since 2026-10-27"),
     "400U5": ("production", "in the author's studio; daily HA use since 2026-10-27 (two units until 2026-11, one since)"),
-    "04005": ("production", "studio bulb (B7c); paired in the amaran app after the studio was live, imported through the account door with Refresh on the running production box, then from HA on/off, brightness across the range and a range of colors; 2026-11-04"),
+    "04005": ("production", "studio bulb (Aputure Accent B7c); paired in the amaran app after the studio was live, imported through the account door with Refresh on the running production box, then from HA on/off, brightness across the range and a range of colors; 2026-11-04"),
     "40145": ("production", "studio Ray 60c; paired in the amaran app, imported through the account door on the running production box, then from HA on/off, brightness 1–100 %, CCT 2300–10000 K and HSI colors, each read back from the fixture; green/magenta sent; 2026-11-16"),
     "401C5": ("production", "studio key (Halo 100x); imported through the account door on the running production box, then from HA on/off, brightness 1–100 %, CCT 2700–6500 K, each read back from the fixture; 2026-11-22"),
     "401B5": ("production", "studio fill (Halo 60x); imported through the account door on the running production box, then from HA on/off, brightness 1–100 %, CCT 2700–6500 K, each read back from the fixture; 2026-11-22"),
@@ -107,11 +107,12 @@ def main():
             by_code.setdefault(parts[1], {})[parts[2]] = c
 
     rows = []
-    for p in sorted(fixtures, key=lambda x: (x.get("series_name") or "", x.get("name") or "")):
+    for p in sorted(fixtures, key=lambda x: (x.get("vendor_name") != "amaran", x.get("vendor_name") or "", x.get("series_name") or "", x.get("name") or "")):
         code = p["hex"]
         versions = by_code.get(code, {})
         c = versions[max(versions)] if versions else None  # newest hardware version
         fam = family(c)
+        brand = p.get("vendor_name") or "–"
         st = TESTED.get(code)
         if st:
             status = {"tested": "**Tested**", "production": "**Production**", "reported": "**Reported not working**"}[st[0]]
@@ -123,35 +124,41 @@ def main():
             elif c is None:
                 status, note = "Unknown", "no capability entry in the app table; the importer falls back to on/off + brightness"
             else:
-                status, note = "Expected", "same mesh protocol and capability flags as a tested fixture; not yet driven"
+                if brand != "amaran":
+                    status, note = "Untested", f"{brand}-branded, outside the amaran range the project is built and tested for; the app's table gives it the same capability flags as a tested fixture, so it may work; nobody has driven one"
+                else:
+                    status, note = "Expected", "same mesh protocol and capability flags as a tested fixture; not yet driven"
                 if fam == "pixel color":
                     note += "; uncertain: the one pixel-family light a user has tried (MT Pro, #18) ignored commands"
-        rows.append((p.get("series_name") or "", p["name"], code, ", ".join(sorted(versions)) or "–", fam, mapped(c), not_mapped(c), status, note))
+        rows.append((brand, p.get("series_name") or "", p["name"], code, ", ".join(sorted(versions)) or "–", fam, mapped(c), not_mapped(c), status, note))
 
     counts = {}
     for r in rows:
-        counts[r[7]] = counts.get(r[7], 0) + 1
+        counts[r[8]] = counts.get(r[8], 0) + 1
     today = datetime.date.today().isoformat()
     lines = [
         "# Fixture support matrix",
         "",
         f"Generated {today} by `tools/fixture-matrix.py` from the amaran Desktop app's own tables (`product.json`, `fixture_config.json`, app bundle v1.1.03). Regenerate after an app update or a new test; edit the `TESTED` table in the script, never this file.",
         "",
-        "**How to read it.** amble-home speaks the mesh's generic light commands (on/off, brightness, color temperature, HSI color, green/magenta, status). Any fixture that the app table says supports one of those should work the same way the tested ones do: the protocol does not change per model, only the capability flags. Effects, per-pixel control, gels and motion are app features and are not mapped (standing rule 3: the amaran app stays the source of truth for the mesh; HA scenes cover the rest).",
+        "**Scope.** amble-home is built and tested for **amaran** lights with Home Assistant (decision 2026-12-01). The amaran app also pairs Aputure and SGC lights, and they share many of the same commands, so they may work: two Aputure models do (the Accent B7c and the MC) and one is reported not to (the MT Pro, #18). The rest are listed as *Untested*, with no promise either way. A report from anyone who runs one is welcome on an issue.",
+        "",
+        "**How to read it.** amble-home speaks the mesh's generic light commands (on/off, brightness, color temperature, HSI color, green/magenta, status). An amaran fixture that the app table says supports one of those should work the same way the tested ones do: across the amaran range the protocol has not changed per model, only the capability flags. Effects, per-pixel control, gels and motion are app features and are not mapped (standing rule 3: the amaran app stays the source of truth for the mesh; HA scenes cover the rest).",
         "",
         "| Status | Meaning |",
         "|---|---|",
         "| **Tested** | driven from Home Assistant through amble-home with status read-back; evidence on the issue named |",
         "| Production | drives the author's studio daily through an amble-home box since 2026-10-27 |",
         "| Arriving | a unit is on its way; tested on arrival |",
-        "| Expected | capability flags match a tested fixture; nobody has driven one through amble-home yet |",
+        "| Expected | an amaran light whose capability flags match a tested fixture; nobody has driven one through amble-home yet |",
+        "| Untested | an Aputure or SGC light the amaran app can pair; its capability flags match a tested fixture, so it may work, but it is outside the range the project is built for and nobody has driven one |",
         "| **Reported not working** | a user reports the box cannot drive it; the note says what was seen and names the issue |",
         "| Unknown | the app table has no capability entry; the importer falls back to on/off and brightness |",
         "",
         "Counts: " + ", ".join(f"{k.replace('**', '')} {v}" for k, v in sorted(counts.items())) + f" ({len(rows)} fixtures).",
         "",
-        "| Series | Model | Code | HW | Family | amble-home maps | Not mapped | Status | Note |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Brand | Series | Model | Code | HW | Family | amble-home maps | Not mapped | Status | Note |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         lines.append("| " + " | ".join(str(x).replace("|", "/") for x in r) + " |")
