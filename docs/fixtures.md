@@ -1,6 +1,6 @@
 # Fixture support matrix
 
-Generated 2026-11-29 by `tools/fixture-matrix.py` from the amaran Desktop app's own tables (`product.json`, `fixture_config.json`, app bundle v1.1.03). Regenerate after an app update or a new test; edit the `TESTED` table in the script, never this file.
+Generated 2026-11-30 by `tools/fixture-matrix.py` from the amaran Desktop app's own tables (`product.json`, `fixture_config.json`, app bundle v1.1.03). Regenerate after an app update or a new test; edit the `TESTED` table in the script, never this file.
 
 **How to read it.** amble-home speaks the mesh's generic light commands (on/off, brightness, color temperature, HSI color, green/magenta, status). Any fixture that the app table says supports one of those should work the same way the tested ones do: the protocol does not change per model, only the capability flags. Effects, per-pixel control, gels and motion are app features and are not mapped (standing rule 3: the amaran app stays the source of truth for the mesh; HA scenes cover the rest).
 
@@ -10,9 +10,10 @@ Generated 2026-11-29 by `tools/fixture-matrix.py` from the amaran Desktop app's 
 | Production | drives the author's studio daily through an amble-home box since 2026-10-27 |
 | Arriving | a unit is on its way; tested on arrival |
 | Expected | capability flags match a tested fixture; nobody has driven one through amble-home yet |
+| **Reported not working** | a user reports the box cannot drive it; the note says what was seen and names the issue |
 | Unknown | the app table has no capability entry; the importer falls back to on/off and brightness |
 
-Counts: Production 7, Tested 6, Expected 67, Unknown 14 (94 fixtures).
+Counts: Production 7, Reported not working 1, Tested 6, Expected 66, Unknown 14 (94 fixtures).
 
 | Series | Model | Code | HW | Family | amble-home maps | Not mapped | Status | Note |
 |---|---|---|---|---|---|---|---|---|
@@ -44,9 +45,9 @@ Counts: Production 7, Tested 6, Expected 67, Unknown 14 (94 fixtures).
 | COB Lights | amaran Ray 660c | 401A5 | 1.0 | color (HSI) | on/off, brightness, CCT 2300–10000 K, HSI color, green/magenta | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Electro Storm | Electro Storm CS15 | 000K5 | 1.0 | color (HSI) | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, xy color, gels, motion | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Electro Storm | Electro Storm XT26 | 000J5 | 1.0 | bi-color (CCT) | on/off, brightness, CCT 2700–6500 K, green/magenta | effects, motion | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
-| INFINIBAR | INFINIBAR PB12 | 07008 | 1.0 | pixel color | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, per-pixel/partition control, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
-| INFINIBAR | INFINIBAR PB3 | 07006 | 1.0 | pixel color | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, per-pixel/partition control, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
-| INFINIBAR | INFINIBAR PB6 | 07007 | 1.0 | pixel color | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, per-pixel/partition control, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
+| INFINIBAR | INFINIBAR PB12 | 07008 | 1.0 | pixel color | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, per-pixel/partition control, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven; uncertain: the one pixel-family light a user has tried (MT Pro, #18) ignored commands |
+| INFINIBAR | INFINIBAR PB3 | 07006 | 1.0 | pixel color | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, per-pixel/partition control, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven; uncertain: the one pixel-family light a user has tried (MT Pro, #18) ignored commands |
+| INFINIBAR | INFINIBAR PB6 | 07007 | 1.0 | pixel color | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, per-pixel/partition control, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven; uncertain: the one pixel-family light a user has tried (MT Pro, #18) ignored commands |
 | INFINIMAT | INFINIMAT 16 | 09015 | 1.0 | color (HSI) | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | INFINIMAT | INFINIMAT 4 | 09005 | 1.0 | color (HSI) | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | LED Mats | amaran F21c | 400C5 | 1.0 | color (HSI) | on/off, brightness, CCT 2500–7500 K, HSI color, green/magenta | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
@@ -76,13 +77,13 @@ Counts: Production 7, Tested 6, Expected 67, Unknown 14 (94 fixtures).
 | Mini | MC | 05005 | 1.3, 2.0 | color (HSI) | on/off, brightness, CCT 3200–6500 K, HSI color | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Mini | MC | 05007 | 1.1 | color (HSI) | on/off, brightness, CCT 3200–6500 K, HSI color | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Mini | MC Pro | 05010 | 1.0 | color (HSI) | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
-| Mini | MT Pro | 000F5 | 1.0, 2.0 | pixel color | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, per-pixel/partition control, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
+| Mini | MT Pro | 000F5 | 1.0, 2.0 | pixel color | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, per-pixel/partition control, xy color, gels | **Reported not working** | a user reports (#18, 2026-12-01) that an MT Pro on current fixture firmware answers status requests but ignores every command from the box, while other models on the same mesh obey; not confirmed on a second unit |
 | Mini Lights | amaran Ace 25c | 400U5 | 1.0 | color (HSI) | on/off, brightness, CCT 2300–10000 K, HSI color, green/magenta | effects | **Production** | in the author's studio; daily HA use since 2026-10-27 (two units until 2026-11, one since) |
 | Mini Lights | amaran Ace 25x | 400T5 | 1.0 | bi-color (CCT) | on/off, brightness, CCT 2700–6500 K | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Mini Lights | amaran Go | 400V5 | 1.0 | bi-color (CCT) | on/off, brightness, CCT 2700–6500 K | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Motorized | Motorized F14 Fresnel | EM015 | – | unknown | on/off, brightness (capabilities unknown to the app table) |  | Unknown | no capability entry in the app table; the importer falls back to on/off + brightness |
 | Motorized | Motorized Yoke | EM005 | – | unknown | on/off, brightness (capabilities unknown to the app table) |  | Unknown | no capability entry in the app table; the importer falls back to on/off + brightness |
-| Nova | NOVA 9° 2×1 | 02075 | 1.0 | pixel color | on/off, brightness, CCT 1800–20000 K, HSI color, green/magenta | effects, per-pixel/partition control, xy color | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
+| Nova | NOVA 9° 2×1 | 02075 | 1.0 | pixel color | on/off, brightness, CCT 1800–20000 K, HSI color, green/magenta | effects, per-pixel/partition control, xy color | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven; uncertain: the one pixel-family light a user has tried (MT Pro, #18) ignored commands |
 | Nova | NOVA II 1x1 | 02085 | 1.0 | color (HSI) | on/off, brightness, CCT 1800–20000 K, HSI color, green/magenta | effects, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Nova | NOVA II 2x1 | 02065 | 1.0 | color (HSI) | on/off, brightness, CCT 1800–20000 K, HSI color, green/magenta | effects, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | Nova | Nova P300c | 02005 | 1.0, 1.1, 1.2, 1.3, 1.4, 2.0 | color (HSI) | on/off, brightness, CCT 2000–10000 K, HSI color, green/magenta | effects, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
@@ -105,9 +106,9 @@ Counts: Production 7, Tested 6, Expected 67, Unknown 14 (94 fixtures).
 | STORM | STORM 700x | 000S5 | 1.0 | color (HSI) | on/off, brightness, CCT 2500–10000 K, HSI color, green/magenta | effects, xy color | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | STORM | STORM 80c | 000N5 | 1.0 | color (HSI) | on/off, brightness, CCT 1800–20000 K, HSI color, green/magenta | effects, xy color, gels | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | STORM | STORM XT52 | 000R5 | 1.0 | color (HSI) | on/off, brightness, CCT 2500–10000 K, HSI color, green/magenta | effects, xy color | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
-| Tubes | amaran PT1c | 400G5 | 1.0 | pixel color | on/off, brightness, CCT 2700–10000 K, HSI color, green/magenta | effects, per-pixel/partition control | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
-| Tubes | amaran PT2c | 400H5 | 1.0 | pixel color | on/off, brightness, CCT 2700–10000 K, HSI color, green/magenta | effects, per-pixel/partition control | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
-| Tubes | amaran PT4c | 400I5 | 1.0 | pixel color | on/off, brightness, CCT 2700–10000 K, HSI color, green/magenta | effects, per-pixel/partition control | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
+| Tubes | amaran PT1c | 400G5 | 1.0 | pixel color | on/off, brightness, CCT 2700–10000 K, HSI color, green/magenta | effects, per-pixel/partition control | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven; uncertain: the one pixel-family light a user has tried (MT Pro, #18) ignored commands |
+| Tubes | amaran PT2c | 400H5 | 1.0 | pixel color | on/off, brightness, CCT 2700–10000 K, HSI color, green/magenta | effects, per-pixel/partition control | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven; uncertain: the one pixel-family light a user has tried (MT Pro, #18) ignored commands |
+| Tubes | amaran PT4c | 400I5 | 1.0 | pixel color | on/off, brightness, CCT 2700–10000 K, HSI color, green/magenta | effects, per-pixel/partition control | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven; uncertain: the one pixel-family light a user has tried (MT Pro, #18) ignored commands |
 | Tubes | amaran T2c  | 40085 | 1.0 | color (HSI) | on/off, brightness, CCT 2500–7500 K, HSI color, green/magenta | effects | **Production** | studio hair light; daily HA use since 2026-10-27 |
 | Tubes | amaran T4c  | 40095 | 1.0 | color (HSI) | on/off, brightness, CCT 2500–7500 K, HSI color, green/magenta | effects | **Production** | studio tubes (two); daily HA use since 2026-10-27 |
 
@@ -115,7 +116,7 @@ Counts: Production 7, Tested 6, Expected 67, Unknown 14 (94 fixtures).
 
 - **color (HSI)**: full color plus CCT; the P60c is this family and is tested.
 - **bi-color (CCT)**: warm-to-cool white only, some with green/magenta; the studio keys are this family.
-- **pixel color**: tubes and bars with many pixels; amble-home drives them as one color (no per-pixel control). One tested unit would settle whether a whole-tube color behaves like a panel.
+- **pixel color**: tubes and bars with many pixels; amble-home drives them as one color (no per-pixel control). A user reports that the MT Pro on current fixture firmware ignores the box's commands (#18); nobody has driven another light of this family yet. One tested unit would settle whether a whole-tube color behaves like a panel.
 - **single color**: daylight-only COBs; on/off and brightness only.
 
 ## Facts carried from the studio bridge (`docs/origin.md`)

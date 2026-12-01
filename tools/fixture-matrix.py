@@ -15,6 +15,7 @@ DEFAULT_CONFIG = "/Applications/amaran Desktop.app/Contents/Resources/config"
 
 # Hand-maintained. Keyed by model code. Each entry: status, note (issue/date).
 # "tested"      = driven from Home Assistant through amble-home, with status read-back.
+# "reported"    = a user reports it does not work; the note says what and where.
 # "production"  = drives the author's studio daily through an amble-home box since 2026-10-27; every mapped command in daily HA use.
 TESTED = {
     "40015": ("tested", "P60c: on/off, brightness, CCT, HSI, green/magenta, status read-back; milestone 2–4 acceptance, 2026-10-26"),
@@ -30,6 +31,7 @@ TESTED = {
     "400Z5": ("tested", "Verge Max: imported through the account door, then from HA on/off, brightness 1–100 %, CCT 2700/5000/6500 K, each read back; 2026-10-29"),
     "40035": ("tested", "reported by a user (#4, 2026-11-29): release 1.1.5 on a Freenove ESP32-S3, imported through the account door, then from HA on/off, brightness 1–100 %, CCT 2700–6500 K and a quick run of brightness changes, each read back from the fixture"),
     "05008": ("tested", "reported by a user (#4, 2026-11-29): release 1.1.5 on a Freenove ESP32-S3, imported through the account door, then from HA on/off, brightness 1–100 %, CCT 3200–6500 K, HSI colors and a quick run of brightness changes, each read back from the fixture"),
+    "000F5": ("reported", "a user reports (#18, 2026-12-01) that an MT Pro on current fixture firmware answers status requests but ignores every command from the box, while other models on the same mesh obey; not confirmed on a second unit"),
 }
 EXPECTED_SOON = {  # exact model name -> note; on order or arriving, a row people can watch
 }
@@ -112,7 +114,7 @@ def main():
         fam = family(c)
         st = TESTED.get(code)
         if st:
-            status = {"tested": "**Tested**", "production": "**Production**"}[st[0]]
+            status = {"tested": "**Tested**", "production": "**Production**", "reported": "**Reported not working**"}[st[0]]
             note = st[1]
         else:
             soon = EXPECTED_SOON.get(p["name"].strip())
@@ -122,6 +124,8 @@ def main():
                 status, note = "Unknown", "no capability entry in the app table; the importer falls back to on/off + brightness"
             else:
                 status, note = "Expected", "same mesh protocol and capability flags as a tested fixture; not yet driven"
+                if fam == "pixel color":
+                    note += "; uncertain: the one pixel-family light a user has tried (MT Pro, #18) ignored commands"
         rows.append((p.get("series_name") or "", p["name"], code, ", ".join(sorted(versions)) or "–", fam, mapped(c), not_mapped(c), status, note))
 
     counts = {}
@@ -141,6 +145,7 @@ def main():
         "| Production | drives the author's studio daily through an amble-home box since 2026-10-27 |",
         "| Arriving | a unit is on its way; tested on arrival |",
         "| Expected | capability flags match a tested fixture; nobody has driven one through amble-home yet |",
+        "| **Reported not working** | a user reports the box cannot drive it; the note says what was seen and names the issue |",
         "| Unknown | the app table has no capability entry; the importer falls back to on/off and brightness |",
         "",
         "Counts: " + ", ".join(f"{k.replace('**', '')} {v}" for k, v in sorted(counts.items())) + f" ({len(rows)} fixtures).",
@@ -156,7 +161,7 @@ def main():
         "",
         "- **color (HSI)**: full color plus CCT; the P60c is this family and is tested.",
         "- **bi-color (CCT)**: warm-to-cool white only, some with green/magenta; the studio keys are this family.",
-        "- **pixel color**: tubes and bars with many pixels; amble-home drives them as one color (no per-pixel control). One tested unit would settle whether a whole-tube color behaves like a panel.",
+        "- **pixel color**: tubes and bars with many pixels; amble-home drives them as one color (no per-pixel control). A user reports that the MT Pro on current fixture firmware ignores the box's commands (#18); nobody has driven another light of this family yet. One tested unit would settle whether a whole-tube color behaves like a panel.",
         "- **single color**: daylight-only COBs; on/off and brightness only.",
         "",
         "## Facts carried from the studio bridge (`docs/origin.md`)",
