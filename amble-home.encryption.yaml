@@ -1,22 +1,4 @@
-# amble-home: an encrypted Home Assistant connection. Included by the release
-# configurations only (amble-home.yaml, amble-home-c6.yaml), like the update
-# feed; the bench configuration leaves it out so bench scripts keep talking to
-# the dev board without a key.
-#
-# No key is written here, so every box ships the same image and still gets a
-# key of its own. A box boots unprovisioned; the first time Home Assistant
-# connects it generates a key and sends it over an encrypted (zero-key Noise)
-# session. The box stores the key in flash and from then on refuses plaintext
-# and zero-key connections. Boxes already in Home Assistant get a key the same
-# way on their first connect after updating. Only an erase-and-flash removes it,
-# and Home Assistant then hands the box the same key again.
-#
-# The provisioning window: a box that nobody has provisioned this long after
-# boot stops accepting new connections until it is restarted, so a box left
-# unadopted cannot be claimed later by another device on the network.
+# Release builds only: Home Assistant sets each box's API key on first connect (https://esphome.io/guides/security_best_practices/).
 
 api:
   encryption: {}
-
-provisioning:
-  timeout: 30min
