@@ -4,14 +4,6 @@ Durable rationale for amble-home. Check here before questioning why something is
 
 ---
 
-## 2026-12-01 — A light that obeys only the app's own address is not compatible; the box keeps its own address
-
-**Decision (Chris, on #18 and pull request #19).** A user found that an Aputure MT Pro on current fixture firmware acts on commands only when they come from the mesh address the amaran app itself uses (`0x0001`). amble-home lists that light as not compatible and does not add a mode in which the box takes over the app's address.
-
-**Why.** The box has its own address so that the app and the box never interfere (2026-10-27). A box sending as the app would, as far as we can reason, make every light ignore the app until the app's message counter passes the box's, which could be years: no app control, and possibly no light firmware updates. That breaks the promise that the amaran app keeps working exactly as before, for the sake of one model, when dozens of others, including amaran's current range, work as they are. It was also offered as a build setting, which the ready-made images most people install cannot carry.
-
-**Rejected.** *A "sole controller" build option* (pull request #19): the reasons above. *Sending as the app only to such lights:* the same counter is shared with the app for those lights, with the added risk of two senders using one number. **Revisit if** several current models turn out to behave this way, or amaran changes the firmware back; a fix would then be a clearly warned choice on the box's own page, considered together with the take-over door (#1), with one of those lights on the bench.
-
 ## 2026-11-27 — No fine brightness control; a light is a standard Home Assistant light
 
 **Decision (Chris, on #12).** amble-home does not add a separate 0.1 % brightness control beside each light. Every fixture stays a standard Home Assistant light with the standard brightness slider and nothing else for brightness.
