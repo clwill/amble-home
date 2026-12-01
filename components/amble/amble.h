@@ -50,6 +50,10 @@ class AmbleComponent : public Component {
   void set_dev_allowlist(std::vector<uint16_t> list) { this->dev_allowlist_ = std::move(list); }
   void set_status_poll_ms(uint32_t ms) { this->status_poll_ms_ = ms; }
   void set_mdns_alias(std::string alias) { this->mdns_alias_ = std::move(alias); }
+  void set_sole_controller(bool on, uint32_t seq_floor) {
+    this->sole_controller_ = on;
+    this->provisioner_seq_floor_ = seq_floor;
+  }
 
   // used by the entities (main loop)
   const Fixture &fixture(uint8_t index) const { return this->config_.fixtures[index]; }
@@ -119,6 +123,8 @@ class AmbleComponent : public Component {
   // The box's mesh address seed: random, chosen on first boot, kept in NVS
   // ("seed"). 0 means it could not be read or stored, and the mesh stays down.
   uint16_t address_seed_{0};
+  bool sole_controller_{false};
+  uint32_t provisioner_seq_floor_{0};
   bool load_or_make_seed_();
   NvsBackend nvs_;
   ConfigStore store_{&nvs_};

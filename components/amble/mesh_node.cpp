@@ -247,6 +247,14 @@ bool MeshNode::self_provision_(const Config &cfg) {
     ESP_LOGE(TAG, "%s", this->failure_text_);
     return false;
   }
+  // Sole-controller first-boot floor: start the adopted identity's sequence above
+  // what the app reached, so the fixtures accept the box at once. Raised only; the
+  // identity history keeps it monotonic across reboots, so this clears on later boots.
+  if (this->seq_floor_ != 0 && bt_mesh.seq < this->seq_floor_) {
+    bt_mesh.seq = this->seq_floor_;
+    bt_mesh_store_seq();
+    ESP_LOGI(TAG, "sequence raised to the configured floor %lu", (unsigned long) bt_mesh.seq);
+  }
   rc = bt_mesh_node_bind_app_key_to_model(bt_mesh_primary_addr(), telink::VENDOR_MODEL_ID, telink::COMPANY_ID, 0);
   if (rc != 0 && rc != -EALREADY && rc != -EEXIST) {
     this->failure_text_ = "could not bind the application key to the vendor model";

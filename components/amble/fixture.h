@@ -15,6 +15,9 @@ constexpr size_t NAME_LEN = 32;  // including the terminating NUL
 // above anything the amaran app assigns (it numbers fixtures from the bottom).
 constexpr uint16_t OWN_ADDRESS_BASE = 0x4000;
 constexpr uint16_t OWN_ADDRESS_MASK = 0x3FFF;  // 16384 slots: 0x4000..0x7FFF
+// The mesh owner's provisioner unicast (the amaran app). Sole-controller mode
+// adopts it as the box's own identity so fixtures that only obey the owner respond.
+constexpr uint16_t PROVISIONER_ADDRESS = 0x0001;
 
 struct Caps {
   bool color{false};

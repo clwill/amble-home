@@ -58,6 +58,9 @@ class MeshNode {
   bool restored_from_nvs() const { return this->restored_; }
   // Where the identity history (identity.h) persists. Required before start().
   void set_store(StoreBackend *store) { this->store_ = store; }
+  // Sole-controller first-boot sequence floor (0 = none). Runtime-only, not persisted;
+  // the identity history keeps the sequence monotonic across reboots on its own.
+  void set_seq_floor(uint32_t floor) { this->seq_floor_ = floor; }
   // Fixed text describing why start() failed (never key material). Empty if it did not.
   const char *failure_text() const { return this->failure_text_; }
   uint32_t seq() const;
@@ -91,6 +94,7 @@ class MeshNode {
   void *filter_ctx_{nullptr};
   Freshness freshness_;
   StoreBackend *store_{nullptr};
+  uint32_t seq_floor_{0};
   IdentityHistory history_;
 };
 

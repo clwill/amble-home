@@ -43,8 +43,16 @@ void AmbleComponent::setup() {
     // down (own_address 0: MeshNode::start refuses it).
     this->config_.own_address =
         this->load_or_make_seed_() ? derive_own_address(this->address_seed_, this->config_.fixtures, this->config_.fixture_count) : 0;
-    ESP_LOGI(TAG, "configuration loaded: %u fixture(s); this box is mesh node 0x%04X", this->config_.fixture_count,
-             this->config_.own_address);
+    // Sole-controller mode adopts the mesh owner's provisioner address (0x0001)
+    // instead of the box's own derived identity, so pixel-class fixtures that only
+    // obey the owner respond (docs/mt-pro-finding.md). A first-boot sequence floor
+    // starts the identity ahead of what the app reached, so the fixtures accept it.
+    if (this->sole_controller_ && this->config_.own_address != 0) {
+      this->config_.own_address = PROVISIONER_ADDRESS;
+      this->mesh_.set_seq_floor(this->provisioner_seq_floor_);
+    }
+    ESP_LOGI(TAG, "configuration loaded: %u fixture(s); this box is mesh node 0x%04X%s", this->config_.fixture_count,
+             this->config_.own_address, this->sole_controller_ ? " (sole-controller)" : "");
     // Release/production: the guard may address exactly this table (fixed until the next boot).
     uint16_t addrs[MAX_FIXTURES];
     for (uint8_t i = 0; i < this->config_.fixture_count; i++)

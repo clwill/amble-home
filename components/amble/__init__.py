@@ -27,6 +27,8 @@ CONF_DEV_ALLOWLIST = "dev_allowlist"
 CONF_WEB_ID = "web_id"
 CONF_STATUS_POLL = "status_poll"
 CONF_MDNS_ALIAS = "mdns_alias"
+CONF_SOLE_CONTROLLER = "sole_controller"
+CONF_PROVISIONER_SEQ_FLOOR = "provisioner_seq_floor"
 
 MAX_FIXTURES = 32
 
@@ -104,6 +106,19 @@ CONFIG_SCHEMA = cv.Schema(
         # name_add_mac_suffix the real name is amble-home-xxxxxx; this keeps
         # amble-home.local working. With two boxes up, whichever answers first wins.
         cv.Optional(CONF_MDNS_ALIAS): cv.hostname,
+        # Sole-controller mode: the box adopts the mesh owner's provisioner address
+        # (0x0001) as its own mesh identity, so pixel-class fixtures (the MT Pro and
+        # kin) that only obey the owner respond to it, and so does every other
+        # fixture. It trades away the box's separate identity: the amaran app must
+        # not drive this mesh at the same time, because two senders on one address
+        # make a fixture drop whichever message is behind. For homes driven only
+        # through Home Assistant. See docs/mt-pro-finding.md.
+        cv.Optional(CONF_SOLE_CONTROLLER, default=False): cv.boolean,
+        # The first-boot sequence floor for the adopted identity, set above the
+        # value the app last reached so the fixtures accept the box at once. Only
+        # meaningful with sole_controller; raised only, never lowers a resumed
+        # sequence. 24-bit headroom is plenty above this default.
+        cv.Optional(CONF_PROVISIONER_SEQ_FLOOR, default=0x010000): cv.int_range(min=0, max=0xFFFFFF),
     }
 ).extend(cv.COMPONENT_SCHEMA)
 CONFIG_SCHEMA = cv.All(CONFIG_SCHEMA, validate_modes)
@@ -154,6 +169,7 @@ async def to_code(config):
     cg.add(var.set_status_poll_ms(config[CONF_STATUS_POLL].total_milliseconds))
     if CONF_MDNS_ALIAS in config:
         cg.add(var.set_mdns_alias(config[CONF_MDNS_ALIAS]))
+    cg.add(var.set_sole_controller(config[CONF_SOLE_CONTROLLER], config[CONF_PROVISIONER_SEQ_FLOOR]))
 
     # The mesh counters are created at boot, not by codegen, so their unit string
     # has to be in the firmware's unit table here. With a unit and a total-increasing
