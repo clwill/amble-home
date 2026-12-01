@@ -4,6 +4,18 @@ Durable rationale for amble-home. Check here before questioning why something is
 
 ---
 
+## 2026-12-01 — No API encryption on release builds for now
+
+**Decision (Chris, on PR #17).** Release builds keep the Home Assistant connection as it is: ESPHome's native API without `api: encryption:`. The pull request that turned on keyless encryption (Home Assistant sets a key for each box on first connect) is closed unmerged.
+
+**Why.** The protection is small: it stops another device on the same network from using the box's API, but the over-the-air update port stays open to that same device, because ESPHome cannot lock that port with a key set at run time. The cost is real for a project whose promise is "flash it and forget it". One ready-made image cannot make the setting a choice, so it would be on for everyone. A box holding a key refuses a Home Assistant that does not have it, so someone who rebuilds Home Assistant without a backup has to erase, reflash and re-import a box that today simply reconnects. And by our reading of ESPHome's source, the removal of plaintext connections announced for after 2027.2.0 applies to devices that ship this setting; shipping it would give people on an old Home Assistant a cutoff they otherwise never meet. Many Home Assistant users update slowly.
+
+**Rejected.** *Keyless encryption on by default (PR #17):* the reasons above. *The same with a 30-minute `provisioning:` window:* it counts Wi-Fi as provisioning, so a box that boots with Wi-Fi down for 30 minutes refuses Home Assistant until it is power-cycled, and an old Home Assistant is dropped after every boot (read from ESPHome's source, not reproduced; the contributor agreed and removed it). *A second set of images with encryption on:* doubles the release matrix for a small benefit.
+
+**Revisit if** ESPHome lets the over-the-air port use the key Home Assistant sets, so one change closes both doors; or a report shows a box driven by something other than its owner. Signed firmware updates, which address the open update port directly, are a separate idea with their own issue.
+
+---
+
 ## 2026-12-01 — The project is for amaran lights; Aputure lights may work and are not promised; the box keeps its own address
 
 **Decision (Chris, on #18 and PR #19).** amble-home is built and tested for amaran lights with Home Assistant: the name is Amaran BLE, and Home Assistant is a home product. Aputure and SGC lights that the amaran app can pair share many of the same commands and may work, but nothing is promised for them. The fixture matrix lists them as *Untested* instead of *Expected*, keeps the two Aputure models that are proven (the Accent B7c in Chris's studio and the MC from a user's report) and lists the MT Pro as *Reported not working*. The box keeps sending from its own mesh address (decision 2026-10-27); the build option in PR #19 that makes it send as the amaran app is not taken.
