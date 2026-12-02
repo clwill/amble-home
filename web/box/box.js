@@ -257,6 +257,8 @@ if (typeof document !== "undefined") {
         sessionStorage.setItem(pinKey, pin);
         continue;
       }
+      // A refused retry means the typed PIN was wrong; dropping it lets the next action prompt again.
+      if (res.status === 401) sessionStorage.removeItem(pinKey);
       if (!res.ok) return { ok: false, error: j.error || `HTTP ${res.status}` };
       return j;
     }
@@ -373,7 +375,11 @@ if (typeof document !== "undefined") {
             const pin = window.prompt("This box has a PIN. Enter it:");
             if (!pin) throw e;
             sessionStorage.setItem(pinKey, pin);
-            return await op();
+            try { return await op(); } catch (e2) {
+              // Same as post(): a refused PIN is not kept, so a typo isn't resent for the rest of the session.
+              if (e2 instanceof cloud.CloudError && e2.kind === "box" && e2.detail === "pin") sessionStorage.removeItem(pinKey);
+              throw e2;
+            }
           }
         };
         const fetchAccount = async ({ saved = false, remember = false } = {}) => {

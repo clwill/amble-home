@@ -103,7 +103,7 @@ const srv = http.createServer((q, s) => {
   q.on("data", (c) => (body += c));
   q.on("end", () => {
     box.reqs.push({ method: q.method, url: q.url, headers: JSON.stringify(q.headers), body });
-    if (box.requirePin && u.startsWith("/amble/cloud/") && q.headers["x-amble-pin"] !== "4321") { box.refused++; return json(s, 401, { ok: false, error: "pin required" }); }
+    if (box.requirePin && (u.startsWith("/amble/cloud/") || u === "/amble/identify") && q.headers["x-amble-pin"] !== "4321") { box.refused++; return json(s, 401, { ok: false, error: "pin required" }); }
     if (u === "/amble/cloud/login" && q.method === "POST") {
       let b = {}; try { b = JSON.parse(body); } catch { /* stays empty */ }
       if (b.email === "pin401@example.invalid") return json(s, 401, { ok: false, error: "pin required" });
@@ -389,6 +389,31 @@ try {
   check(box.refused === 1, `PIN prompt: only the first POST was refused (${box.refused})`);
   check((await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === "4321", "PIN prompt: PIN stored under amble_pin");
   check(/^Fetched \d+ fixture\(s\) from your amaran account/.test(await text("#fixtures-msg")), "PIN prompt: the retried sign-in succeeded");
+  await page.evaluate(() => { sessionStorage.removeItem("amble_pin"); window.__promptReply = null; window.__promptCalls = []; });
+  box.requirePin = false; box.reqs.length = 0;
+
+  // A mistyped PIN is not kept: the refused retry clears it, so the next try prompts again
+  await goto();
+  await page.evaluate(() => { sessionStorage.removeItem("amble_pin"); window.__promptCalls = []; window.__promptReply = "4312"; });
+  box.requirePin = true; box.refused = 0;
+  await enter("one@example.invalid");
+  await submit();
+  await page.waitForFunction(() => /asks for its PIN/.test(document.querySelector("#acct-msg").textContent), { timeout: 15000 });
+  check(box.refused === 2 && (await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === null, `PIN typo (account door): refused retry leaves nothing stored (${box.refused} refused)`);
+  await page.evaluate(() => { window.__promptReply = "4321"; });
+  await enter("one@example.invalid");
+  await submit();
+  await page.waitForFunction(() => !!document.querySelector("#rows input:not([disabled])"), { timeout: 15000 });
+  check((await page.evaluate(() => window.__promptCalls.length)) === 2 && (await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === "4321", "PIN typo (account door): next try prompts again and keeps the right PIN");
+  await page.evaluate(() => { sessionStorage.removeItem("amble_pin"); window.__promptCalls = []; window.__promptReply = "4312"; document.querySelector("#msg").textContent = ""; });
+  box.refused = 0;
+  await page.click("#rows button[data-id]");
+  await page.waitForFunction(() => document.querySelector("#msg").textContent !== "", { timeout: 5000 });
+  check(box.refused === 2 && (await text("#msg")) !== "Flashing…" && (await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === null, `PIN typo (ID): refused retry leaves nothing stored (${box.refused} refused)`);
+  await page.evaluate(() => { window.__promptReply = "4321"; document.querySelector("#msg").textContent = ""; });
+  await page.click("#rows button[data-id]");
+  await page.waitForFunction(() => document.querySelector("#msg").textContent !== "", { timeout: 5000 });
+  check((await text("#msg")) === "Flashing…" && (await page.evaluate(() => window.__promptCalls.length)) === 2 && (await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === "4321", "PIN typo (ID): next press prompts again, flashes, keeps the right PIN");
   await page.evaluate(() => { sessionStorage.removeItem("amble_pin"); window.__promptReply = null; window.__promptCalls = []; });
   box.requirePin = false; box.reqs.length = 0;
 
