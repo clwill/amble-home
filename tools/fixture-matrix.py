@@ -31,6 +31,7 @@ TESTED = {
     "400Z5": ("tested", "Verge Max: imported through the account door, then from HA on/off, brightness 1–100 %, CCT 2700/5000/6500 K, each read back; 2026-10-29"),
     "40035": ("tested", "reported by a user (#4, 2026-11-29): release 1.1.5 on a Freenove ESP32-S3, imported through the account door, then from HA on/off, brightness 1–100 %, CCT 2700–6500 K and a quick run of brightness changes, each read back from the fixture"),
     "05008": ("tested", "reported by a user (#4, 2026-11-29): release 1.1.5 on a Freenove ESP32-S3, imported through the account door, then from HA on/off, brightness 1–100 %, CCT 3200–6500 K, HSI colors and a quick run of brightness changes, each read back from the fixture"),
+    "05010": ("reported", "a second user reports (#18, 2026-12-03) the same behavior as the MT Pro on an MC Pro (firmware Control 2.5, BLE 1.69; hardware BLE 2.0): it ignores commands from the box; that user's plain MC (BLE hardware 1.0) works"),
     "000F5": ("reported", "a user reports (#18, 2026-12-01) that an MT Pro on current fixture firmware answers status requests but ignores every command from the box, while other models on the same mesh obey; not confirmed on a second unit"),
 }
 EXPECTED_SOON = {  # exact model name -> note; on order or arriving, a row people can watch
@@ -128,8 +129,6 @@ def main():
                     status, note = "Untested", f"{brand}-branded, outside the amaran range the project is built and tested for; the app's table gives it the same capability flags as a tested fixture, so it may work; nobody has driven one"
                 else:
                     status, note = "Expected", "same mesh protocol and capability flags as a tested fixture; not yet driven"
-                if fam == "pixel color":
-                    note += "; uncertain: the one pixel-family light a user has tried (MT Pro, #18) ignored commands"
         rows.append((brand, p.get("series_name") or "", p["name"], code, ", ".join(sorted(versions)) or "–", fam, mapped(c), not_mapped(c), status, note))
 
     counts = {}
@@ -141,7 +140,7 @@ def main():
         "",
         f"Generated {today} by `tools/fixture-matrix.py` from the amaran Desktop app's own tables (`product.json`, `fixture_config.json`, app bundle v1.1.03). Regenerate after an app update or a new test; edit the `TESTED` table in the script, never this file.",
         "",
-        "**Scope.** amble-home is built and tested for **amaran** lights with Home Assistant (decision 2026-12-01). The amaran app also pairs Aputure and SGC lights, and they share many of the same commands, so they may work: two Aputure models do (the Accent B7c and the MC) and one is reported not to (the MT Pro, #18). The rest are listed as *Untested*, with no promise either way. A report from anyone who runs one is welcome on an issue.",
+        "**Scope.** amble-home is built and tested for **amaran** lights with Home Assistant (decision 2026-12-01). The amaran app also pairs Aputure and SGC lights, and they share many of the same commands, so they may work: two Aputure models do (the Accent B7c and the MC) and two are reported not to (the MT Pro and the MC Pro, #18). Both of those report BLE firmware 1.69 on BLE hardware 2.0 in the amaran app, and the MC that works reports BLE hardware 1.0, so the light's Bluetooth module may be what matters; that is two reports, not a finding. The rest are listed as *Untested*, with no promise either way. A report from anyone who runs one is welcome on an issue.",
         "",
         "**How to read it.** amble-home speaks the mesh's generic light commands (on/off, brightness, color temperature, HSI color, green/magenta, status). An amaran fixture that the app table says supports one of those should work the same way the tested ones do: across the amaran range the protocol has not changed per model, only the capability flags. Effects, per-pixel control, gels and motion are app features and are not mapped (standing rule 3: the amaran app stays the source of truth for the mesh; HA scenes cover the rest).",
         "",
@@ -168,7 +167,7 @@ def main():
         "",
         "- **color (HSI)**: full color plus CCT; the P60c is this family and is tested.",
         "- **bi-color (CCT)**: warm-to-cool white only, some with green/magenta; the studio keys are this family.",
-        "- **pixel color**: tubes and bars with many pixels; amble-home drives them as one color (no per-pixel control). A user reports that the MT Pro on current fixture firmware ignores the box's commands (#18); nobody has driven another light of this family yet. One tested unit would settle whether a whole-tube color behaves like a panel.",
+        "- **pixel color**: tubes and bars with many pixels; amble-home drives them as one color (no per-pixel control). Nobody has driven one that works yet: the only one tried, the MT Pro, ignores the box's commands (#18), and so does the MC Pro, which is not a pixel light, so the family is probably not the cause.",
         "- **single color**: daylight-only COBs; on/off and brightness only.",
         "",
         "## Facts carried from the studio bridge (`docs/origin.md`)",
