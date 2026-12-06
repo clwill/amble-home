@@ -478,13 +478,13 @@ try {
   // A stalled body: the wait ends at the deadline, the box is watched, the controls come back and no PIN is asked for.
   box.advStall = true;
   await goto();
-  let prompts = 0; const onDialog = (d) => { prompts++; d.dismiss(); }; page.on("dialog", onDialog);
+  const promptsBefore = await page.evaluate(() => window.__promptCalls.length);  // the harness replaces window.prompt and records each call
   await page.click("#asapp");
   await page.click("#asapp-apply");
   await page.waitForFunction(() => /did not answer/.test(document.querySelector("#asapp-msg").textContent), { timeout: 45000 });
   await new Promise((r) => setTimeout(r, 1500));
-  check(prompts === 0 && !(await page.evaluate(() => document.querySelector("#asapp").disabled)), "advanced: a stalled answer ends at the deadline, the controls come back, no PIN prompt");
-  page.off("dialog", onDialog); box.advStall = false;
+  check((await page.evaluate(() => window.__promptCalls.length)) === promptsBefore && !(await page.evaluate(() => document.querySelector("#asapp").disabled)), "advanced: a stalled answer ends at the deadline, the controls come back, no PIN prompt");
+  box.advStall = false;
   check(/id="asapp" disabled/.test(fs.readFileSync(dist + "/edit.html", "utf8")), "advanced: the checkbox is disabled in the markup until the box has reported its setting");
   // The box's setting unknown on open: nothing can be applied.
   box.statusDown = true;
