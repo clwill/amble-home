@@ -157,6 +157,18 @@ export function pinOutcome(status, wantSet) {
   return { done: true, ok: true, message: wantSet ? "PIN set." : "PIN removed." };
 }
 
+// Outcome of an Advanced change, from GET /amble/status after POST /amble/advanced
+// was queued. The box stores the setting and reboots; the change is done when the
+// box is back and reports the wanted value. A status that cannot be read (the
+// reboot itself) is "not yet".
+export function advancedOutcome(status, want) {
+  if (!status) return { done: false };
+  if (status.advanced_error) return { done: true, ok: false, message: "Not changed: " + status.advanced_error };
+  if (!!status.send_as_app !== want) return { done: false };
+  return { done: true, ok: true, message: want ? "On. This box now sends as the amaran app." : "Off. This box sends from its own address again." };
+}
+export const ADVANCED_DEADLINE_MS = 60000;
+
 // What Save sends: the importer's payload for the checked rows only.
 export function selectedPayload(result, rows, toImportPayload) {
   const selected = rows.filter((r) => r.checked).map((r) => r.mac);
@@ -214,7 +226,8 @@ export function lampHtml(line) {
 // two boxes can be told apart on the mesh as well as by name.
 export function meshLine(s) {
   if (!s?.mesh?.up) return s?.mesh?.error ? "mesh down: " + s.mesh.error : "mesh starting";
-  return s.mesh.own ? `mesh up · this box is node ${hex4(s.mesh.own)}` : "mesh up";
+  const line = s.mesh.own ? `mesh up · this box is node ${hex4(s.mesh.own)}` : "mesh up";
+  return s.send_as_app ? line + " · sending as the amaran app (experimental)" : line;
 }
 // The box's real name (amble-home-xxxxxx) into the wordmark and the tab title.
 export function applyName(doc, name, page) {
@@ -474,6 +487,33 @@ if (typeof document !== "undefined") {
         try { copied = document.execCommand("copy"); } catch { /* fall through */ }
         $("copypath").textContent = copied ? "Copied" : "Selected: press ⌘C";
       });
+      // Advanced: one checkbox, applied only on the button; the box reboots to change its mesh address.
+      if ($("asapp")) {
+        let running = !!status?.send_as_app, busy = false;
+        const sync = () => { $("asapp-apply").disabled = busy || $("asapp").checked === running; };
+        $("asapp").checked = running; sync();
+        $("asapp").addEventListener("change", sync);
+        $("asapp-apply").addEventListener("click", async () => {
+          const want = $("asapp").checked;
+          busy = true; sync(); $("asapp").disabled = true;
+          const fail = (t) => { $("asapp-msg").textContent = t; $("asapp").checked = running; $("asapp").disabled = false; busy = false; sync(); };
+          const r = await post("/amble/advanced", { send_as_app: want });
+          if (!r.ok) return fail(r.error);
+          $("asapp-msg").textContent = "Saved. The box is restarting…";
+          const until = Date.now() + ADVANCED_DEADLINE_MS;
+          while (Date.now() < until) {
+            await new Promise((res) => setTimeout(res, 1000));
+            let o;
+            try { o = advancedOutcome(await getStatus(), want); } catch { continue; }
+            if (!o.done) continue;
+            if (!o.ok) return fail(o.message);
+            running = want; busy = false; $("asapp").disabled = false; sync();
+            $("asapp-msg").textContent = o.message;
+            return;
+          }
+          fail("The box did not confirm the change; reload to check.");
+        });
+      }
       $("setpin").addEventListener("click", async () => {
         const pin = prompt("New PIN (4–8 digits; 0000 removes the lock):");
         if (pin === null) return;

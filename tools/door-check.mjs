@@ -126,6 +126,12 @@ const srv = http.createServer((q, s) => {
       return json(s, 200, { ok: true, state: "queued" });
     }
     if (u === "/amble/identify" && q.method === "POST") return json(s, 200, { ok: true });
+    if (u === "/amble/advanced" && q.method === "POST") {
+      let b = {}; try { b = JSON.parse(body); } catch { /* stays empty */ }
+      // The stand-in for the box's store-then-reboot: the new value (or the error) shows in /amble/status a moment later.
+      setTimeout(() => { if (box.advFail) status.advanced_error = "could not store the setting"; else status.send_as_app = !!b.send_as_app; }, 1200);
+      return json(s, 200, { ok: true, state: "queued" });
+    }
     if (q.method !== "GET") { s.statusCode = 405; return s.end(); }
     if (u === "/amble/status") { if (box.statusDown) { s.statusCode = 500; return s.end(); } return json(s, 200, status); }
     if (u === "/amble/cloud.js") { s.setHeader("content-type", types[".js"]); return s.end(fakeCloud); }
@@ -416,6 +422,30 @@ try {
   check((await text("#msg")) === "Flashing…" && (await page.evaluate(() => window.__promptCalls.length)) === 2 && (await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === "4321", "PIN typo (ID): next press prompts again, flashes, keeps the right PIN");
   await page.evaluate(() => { sessionStorage.removeItem("amble_pin"); window.__promptReply = null; window.__promptCalls = []; });
   box.requirePin = false; box.reqs.length = 0;
+
+  // Advanced: send as the amaran app. Off and idle on open; Apply posts exactly the choice and waits for the box to report it.
+  status.send_as_app = false; status.advanced_error = ""; box.advFail = false;
+  await goto();
+  const adv = () => page.evaluate(() => ({ checked: document.querySelector("#asapp").checked, apply: !document.querySelector("#asapp-apply").disabled, msg: document.querySelector("#asapp-msg").textContent }));
+  let a0 = await adv();
+  check(!a0.checked && !a0.apply && a0.msg === "", "advanced: off, Apply idle and no message on open");
+  box.reqs.length = 0;
+  await page.click("#asapp");
+  check((await adv()).apply, "advanced: checking the box arms Apply");
+  await page.click("#asapp-apply");
+  await page.waitForFunction(() => /^On\./.test(document.querySelector("#asapp-msg").textContent), { timeout: 15000 });
+  const advPosts = box.reqs.filter((r) => r.url === "/amble/advanced");
+  a0 = await adv();
+  check(advPosts.length === 1 && advPosts[0].body === '{"send_as_app":true}' && a0.checked && !a0.apply, "advanced: one POST carrying only the choice; confirmed once the box reports it; Apply idle again");
+  await goto();
+  check((await adv()).checked, "advanced: a box that sends as the app opens with the box checked");
+  box.advFail = true;
+  await page.click("#asapp");
+  await page.click("#asapp-apply");
+  await page.waitForFunction(() => /^Not changed/.test(document.querySelector("#asapp-msg").textContent), { timeout: 15000 });
+  a0 = await adv();
+  check(a0.checked && !a0.apply && a0.msg === "Not changed: could not store the setting", "advanced: a store failure says so and puts the box back as it was");
+  status.send_as_app = false; status.advanced_error = ""; box.advFail = false; box.reqs.length = 0;
 
   // An unknown saved region is not sent to fetchMesh
   await goto({ email_hint: "s…@example.invalid", region: "zz" });

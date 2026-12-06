@@ -151,3 +151,32 @@ TEST(parse_long_name_of_only_continuation_bytes_falls_back_to_the_default) {
   Config c{}; CHECK_EQ((int) parse(payload_with_name(std::string(40, '\x80')), &c), (int) ParseError::OK);  // the cut backs up to nothing
   CHECK(strcmp(c.fixtures[0].name, "Light 001E") == 0);
 }
+
+// ---- advanced: send as the amaran app ---------------------------------------------------
+TEST(box_address_is_the_derived_one_unless_sending_as_the_app) {
+  CHECK_EQ(box_address(0x72C3, false), 0x72C3);
+  CHECK_EQ(box_address(0x72C3, true), APP_ADDRESS);
+  CHECK_EQ(APP_ADDRESS, 0x0001);
+}
+TEST(box_address_stays_zero_without_a_seed_whatever_the_option) {
+  // No seed means no identity to return to when the option is turned off: the mesh stays down.
+  CHECK_EQ(box_address(0, false), 0);
+  CHECK_EQ(box_address(0, true), 0);
+}
+static bool adv(const char *s, bool *out) { return parse_advanced(s, strlen(s), out); }
+TEST(parse_advanced_accepts_exactly_one_boolean) {
+  bool v = false;
+  CHECK(adv(R"({"send_as_app":true})", &v)); CHECK(v);
+  CHECK(adv(R"({"send_as_app":false})", &v)); CHECK(!v);
+}
+TEST(parse_advanced_refuses_anything_else_and_leaves_the_output_alone) {
+  bool v = true;
+  CHECK(!adv("", &v)); CHECK(!adv("true", &v)); CHECK(!adv("[]", &v)); CHECK(!adv("{}", &v));
+  CHECK(!adv(R"({"send_as_app":1})", &v)); CHECK(!adv(R"({"send_as_app":"true"})", &v));
+  CHECK(!adv(R"({"send_as_app":true,"own_address":1})", &v));
+  CHECK(!adv(R"({"send_as_app":tru)", &v));
+  CHECK(!parse_advanced(nullptr, 5, &v));
+  std::string big = R"({"send_as_app":true,)" + std::string(80, ' ') + "}";
+  CHECK(!parse_advanced(big.c_str(), big.size(), &v));
+  CHECK(v);
+}

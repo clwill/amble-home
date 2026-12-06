@@ -118,7 +118,8 @@ bool AmbleWebHandler::canHandle(AsyncWebServerRequest *request) const {
 #endif
         ;
   if (request->method() == HTTP_POST)
-    return url_is(request, "/amble/import") || url_is(request, "/amble/identify") || url_is(request, "/amble/pin")
+    return url_is(request, "/amble/import") || url_is(request, "/amble/identify") || url_is(request, "/amble/pin") ||
+           url_is(request, "/amble/advanced")
 #ifdef AMBLE_CLOUD_DOOR
            || url_is(request, "/amble/cloud/login") || url_is(request, "/amble/cloud/forget")
 #endif
@@ -238,6 +239,16 @@ void AmbleWebHandler::handleRequest(AsyncWebServerRequest *request) {
       request->send(200, "application/json", "{\"ok\":true,\"state\":\"queued\"}");  // GET /amble/status: pin_pending -> pin_set / pin_error
     else
       request->send(400, "application/json", "{\"ok\":false,\"error\":\"pin must be 4-8 digits\"}");
+    return;
+  }
+  if (url_is(request, "/amble/advanced")) {
+    bool on = false;
+    if (!parse_advanced(body.data(), body.size(), &on))
+      request->send(400, "application/json", "{\"ok\":false,\"error\":\"bad request\"}");
+    else if (!this->parent_->queue_send_as_app(on))
+      request->send(409, "application/json", "{\"ok\":false,\"error\":\"a change is already in progress\"}");
+    else  // GET /amble/status: the box reboots, then "send_as_app" reads the new value; or "advanced_error"
+      request->send(200, "application/json", "{\"ok\":true,\"state\":\"queued\"}");
     return;
   }
 #ifdef AMBLE_CLOUD_DOOR

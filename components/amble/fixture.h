@@ -67,6 +67,17 @@ ParseError parse_import_payload(const char *json, size_t len, Config *out);
 // only by a 1-in-16384 chance, unguarded. No amaran-assigned fixture address is
 // ever taken.
 uint16_t derive_own_address(uint16_t seed, const Fixture *fixtures, uint8_t count);
+
+// The amaran app's own mesh address (the provisioner). Fixtures address their
+// status replies to it, and a few Aputure fixtures obey nothing else.
+constexpr uint16_t APP_ADDRESS = 0x0001;
+// The address the box runs at. `derived` is derive_own_address()'s result, or 0
+// when the box has no usable seed (the mesh then stays down either way). With
+// the experimental "send as the amaran app" option on, the box takes the app's
+// address instead of its own (docs/decisions.md, 2026-12-06).
+uint16_t box_address(uint16_t derived, bool send_as_app);
+// Parses the body of POST /amble/advanced: exactly {"send_as_app": true|false}.
+bool parse_advanced(const char *json, size_t len, bool *send_as_app);
 const char *parse_error_text(ParseError e);
 
 // Unicast check shared by the parser and the transmit guard: 0x0002..0x7FFF.

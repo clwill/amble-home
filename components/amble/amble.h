@@ -70,6 +70,11 @@ class AmbleComponent : public Component {
   PinGate::Result check_pin(const char *candidate);
   uint32_t pin_locked_ms();
   bool queue_pin(const char *pin);  // false if not 4–8 digits; "0000" removes the lock. loop() stores it.
+  // Advanced (experimental): send as the amaran app. Queued here on the HTTP task;
+  // loop() stores it and reboots, because the box's mesh address changes with it.
+  // Returns false when a change is already queued.
+  bool queue_send_as_app(bool on);
+  bool send_as_app() const { return this->send_as_app_; }
   // Identify from the Edit page: the fixture's object id -> index, or -1. loop() runs it.
   int identify_index(const char *object_id) const;
   void queue_identify(uint8_t index) { this->pending_identify_.store(index); }
@@ -120,6 +125,14 @@ class AmbleComponent : public Component {
   // ("seed"). 0 means it could not be read or stored, and the mesh stays down.
   uint16_t address_seed_{0};
   bool load_or_make_seed_();
+  // "Send as the amaran app" (NVS "asapp", one byte). Read once at boot and fixed
+  // until the next one: the running value is what the mesh node was started with.
+  bool send_as_app_{false};
+  void load_send_as_app_();
+  void process_pending_advanced_();
+  std::atomic<int> advanced_pending_{-1};  // -1 none, 0 turn off, 1 turn on, 2 stored and rebooting
+  std::atomic<bool> advanced_busy_{false};
+  std::atomic<const char *> advanced_error_{""};
   NvsBackend nvs_;
   ConfigStore store_{&nvs_};
   MeshNode mesh_;

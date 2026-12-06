@@ -35,16 +35,18 @@ void AmbleComponent::setup() {
   this->poll_ = PollScheduler(this->status_poll_ms_, 150);
   this->has_config_ = this->store_.load(&this->config_);
   this->load_pin_();
+  this->load_send_as_app_();
   if (this->has_config_) {
     // The box's own mesh address is never imported: it comes from this box's
     // address seed and the table it runs. The persisted value is
     // overwritten here, so a configuration saved under an older scheme migrates
     // on its next boot. Without a seed there is no identity and the mesh stays
     // down (own_address 0: MeshNode::start refuses it).
-    this->config_.own_address =
+    uint16_t derived =
         this->load_or_make_seed_() ? derive_own_address(this->address_seed_, this->config_.fixtures, this->config_.fixture_count) : 0;
-    ESP_LOGI(TAG, "configuration loaded: %u fixture(s); this box is mesh node 0x%04X", this->config_.fixture_count,
-             this->config_.own_address);
+    this->config_.own_address = box_address(derived, this->send_as_app_);
+    ESP_LOGI(TAG, "configuration loaded: %u fixture(s); this box is mesh node 0x%04X%s", this->config_.fixture_count,
+             this->config_.own_address, this->send_as_app_ ? " (sending as the amaran app, experimental)" : "");
     // Release/production: the guard may address exactly this table (fixed until the next boot).
     uint16_t addrs[MAX_FIXTURES];
     for (uint8_t i = 0; i < this->config_.fixture_count; i++)
@@ -266,6 +268,7 @@ void AmbleComponent::loop() {
   }
   this->process_pending_import_();
   this->process_pending_pin_();
+  this->process_pending_advanced_();
   this->process_pending_cloud_();
   int ident = this->pending_identify_.exchange(-1);
   if (ident >= 0)
@@ -298,13 +301,14 @@ void AmbleComponent::dump_config() {
                 "amble-home:\n"
                 "  configuration: %s, %u fixture(s)\n"
                 "  build: %s, dev allowlist entries: %u, configured addresses: %u\n"
-                "  mesh: %s%s, seq %lu, iv %lu\n"
+                "  mesh: %s%s%s, seq %lu, iv %lu\n"
                 "  status poll every %lu ms\n"
                 "  commands sent %lu, denied %lu, status replies %lu, status timeouts %lu",
                 this->has_config_ ? "loaded" : "none", this->config_.fixture_count,
                 this->guard_.mode(), (unsigned) this->guard_.allowlist_size(),
                 (unsigned) this->guard_.configured_size(), this->mesh_.started() ? "up" : "down",
-                this->mesh_.restored_from_nvs() ? " (restored from NVS)" : "", (unsigned long) this->mesh_.seq(),
+                this->mesh_.restored_from_nvs() ? " (restored from NVS)" : "",
+                this->send_as_app_ ? ", sending as the amaran app (experimental)" : "", (unsigned long) this->mesh_.seq(),
                 (unsigned long) this->mesh_.iv_index(), (unsigned long) this->status_poll_ms_,
                 (unsigned long) this->sent_total_, (unsigned long) this->denied_total_,
                 (unsigned long) this->replies_total_, (unsigned long) this->status_timeouts_);
@@ -494,6 +498,55 @@ uint32_t AmbleComponent::pin_locked_ms() {
   return this->pin_.locked_for_ms(millis());
 }
 
+// ---- advanced: send as the amaran app --------------------------------------------------
+static constexpr const char *SEND_AS_APP_KEY = "asapp";
+
+// Anything but a readable 1 is "off": the box's own address is the safe default,
+// and no fixture has reason to refuse it.
+void AmbleComponent::load_send_as_app_() {
+  uint8_t v = 0;
+  size_t len = sizeof(v);
+  this->send_as_app_ = this->nvs_.probe(SEND_AS_APP_KEY) == StoreBackend::Probe::PRESENT &&
+                       this->nvs_.read(SEND_AS_APP_KEY, &v, &len) && len == sizeof(v) && v == 1;
+}
+
+bool AmbleComponent::queue_send_as_app(bool on) {
+  int none = -1;
+  if (!this->advanced_pending_.compare_exchange_strong(none, on ? 1 : 0))
+    return false;
+  this->advanced_error_.store("");
+  this->advanced_busy_.store(true);
+  return true;
+}
+
+void AmbleComponent::process_pending_advanced_() {
+  int want = this->advanced_pending_.load();
+  if (want != 0 && want != 1)
+    return;  // nothing queued, or stored already and waiting for the reboot (2)
+  bool on = want == 1;
+  if (on == this->send_as_app_) {  // already running that way: nothing to store, no reboot
+    this->advanced_pending_.store(-1);
+    this->advanced_busy_.store(false);
+    return;
+  }
+  uint8_t v = 1;
+  bool ok = on ? (this->nvs_.write(SEND_AS_APP_KEY, &v, sizeof(v)) && this->nvs_.commit())
+               : (this->nvs_.erase(SEND_AS_APP_KEY) && this->nvs_.commit());
+  if (ok) {
+    // The mesh node was started with the old address; the new one takes effect on
+    // the reboot, where MeshNode::start records the old identity and switches.
+    // 2 = stored, reboot on its way: nothing more to do here, and nothing else may queue.
+    this->advanced_pending_.store(2);
+    ESP_LOGI(TAG, "send as the amaran app: turned %s; rebooting to change the box's mesh address", on ? "on" : "off");
+    this->set_timeout(TIMER_REBOOT, 1500, []() { App.safe_reboot(); });
+  } else {
+    this->advanced_error_.store("could not store the setting");
+    ESP_LOGE(TAG, "send as the amaran app: NVS write failed; setting unchanged");
+    this->advanced_pending_.store(-1);
+    this->advanced_busy_.store(false);
+  }
+}
+
 bool AmbleComponent::queue_pin(const char *pin) {
   if (!PinGate::valid_format(pin))
     return false;
@@ -636,6 +689,10 @@ std::string AmbleComponent::status_json() {
   s += std::string(",\"pin_pending\":") + (this->pin_busy_.load() ? "true" : "false");
   s += ",\"pin_error\":\"";
   json_escape_into(s, this->pin_error_.load());
+  s += std::string("\",\"send_as_app\":") + (this->send_as_app_ ? "true" : "false");
+  s += std::string(",\"advanced_pending\":") + (this->advanced_busy_.load() ? "true" : "false");
+  s += ",\"advanced_error\":\"";
+  json_escape_into(s, this->advanced_error_.load());
   s += "\"}";
   return s;
 }

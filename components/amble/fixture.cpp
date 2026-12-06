@@ -150,6 +150,27 @@ const char *parse_error_text(ParseError e) {
   return "unknown error";
 }
 
+uint16_t box_address(uint16_t derived, bool send_as_app) {
+  if (derived == 0)
+    return 0;
+  return send_as_app ? APP_ADDRESS : derived;
+}
+
+bool parse_advanced(const char *json, size_t len, bool *send_as_app) {
+  if (json == nullptr || send_as_app == nullptr || len == 0 || len > 64)
+    return false;
+  JsonDocument doc;
+  if (deserializeJson(doc, json, len))
+    return false;
+  if (!doc.is<JsonObject>())
+    return false;
+  JsonObject root = doc.as<JsonObject>();
+  if (root.size() != 1 || !root["send_as_app"].is<bool>())
+    return false;
+  *send_as_app = root["send_as_app"].as<bool>();
+  return true;
+}
+
 uint16_t derive_own_address(uint16_t seed, const Fixture *fixtures, uint8_t count) {
   uint16_t addr = (uint16_t) (OWN_ADDRESS_BASE | (seed & OWN_ADDRESS_MASK));
   for (uint16_t tries = 0; tries <= count; tries++) {

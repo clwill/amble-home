@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { boxName } from "../importer/importer.js";
-import { rowsFor, savedRows, selectedPayload, renderStatus, escapeHtml, idFor, describeImport, lockedText, rowHtml, importStep, pinOutcome, SAVE_DEADLINE_MS, swatchFor, kelvinToRgb, lampHtml, meshLine, applyName, changeLine, skippedLine } from "./box.js";
+import { rowsFor, savedRows, selectedPayload, renderStatus, escapeHtml, idFor, describeImport, lockedText, rowHtml, importStep, pinOutcome, advancedOutcome, SAVE_DEADLINE_MS, swatchFor, kelvinToRgb, lampHtml, meshLine, applyName, changeLine, skippedLine } from "./box.js";
 
 const extracted = { fixtures: [
   { mac: "AA:BB:CC:8D:ED:B3", address: 0x1E, name: "amaran P60c", caps: {} },
@@ -135,6 +135,18 @@ test("lamp html carries only numbers and our own color string, never user text",
   assert.equal(lampHtml({ state: "dark", swatch: null }), '<span class="lamp off" aria-label="off"></span>');
 });
 
+test("advancedOutcome: waits through the reboot, then confirms on, off, or the box's error", () => {
+  assert.deepEqual(advancedOutcome(null, true), { done: false });
+  assert.deepEqual(advancedOutcome({ send_as_app: false, advanced_error: "" }, true), { done: false });
+  assert.deepEqual(advancedOutcome({ send_as_app: true, advanced_error: "" }, true), { done: true, ok: true, message: "On. This box now sends as the amaran app." });
+  assert.deepEqual(advancedOutcome({ advanced_error: "" }, false), { done: true, ok: true, message: "Off. This box sends from its own address again." });
+  assert.deepEqual(advancedOutcome({ send_as_app: false, advanced_error: "could not store the setting" }, true), { done: true, ok: false, message: "Not changed: could not store the setting" });
+});
+test("meshLine says so when the box sends as the amaran app", () => {
+  assert.equal(meshLine({ send_as_app: true, mesh: { up: true, own: 1 } }), "mesh up · this box is node 0x0001 · sending as the amaran app (experimental)");
+  assert.equal(meshLine({ send_as_app: false, mesh: { up: true, own: 0x72c3 } }), "mesh up · this box is node 0x72C3");
+  assert.equal(meshLine({ send_as_app: true, mesh: { up: false } }), "mesh starting");
+});
 test("meshLine names the box's own node; applyName takes only a hostname", () => {
   assert.equal(meshLine({ mesh: { up: true, own: 0x72c3 } }), "mesh up · this box is node 0x72C3");
   assert.equal(meshLine({ mesh: { up: true } }), "mesh up");

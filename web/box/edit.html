@@ -195,6 +195,13 @@ footer { margin-top: 2.5rem; color: var(--muted); font-size: .9rem; border-top: 
 <div class="bar"><button id="save" class="primary" disabled>Save</button><span class="muted">Save activates the checked fixtures and reboots the box.</span></div>
 <div class="bar"><button id="setpin">Set PIN</button><span id="pin" class="muted"></span></div>
 <p id="msg" class="muted"></p>
+<h2 class="section">Advanced (experimental)</h2>
+<div id="advanced" class="panel">
+<label><input type="checkbox" id="asapp"> <strong>Send as the amaran app</strong></label>
+<p class="muted">Some Aputure lights (the MC Pro and MT Pro so far) only obey the amaran app. With this on, the box sends its commands from the app's address so those lights obey it too. It applies to every light on this box.</p>
+<p class="muted">This is experimental. It has worked in testing alongside the amaran app, but it has not been proven over months. If lights start ignoring the amaran app or this box, turn it off and <a href="https://github.com/clwill/amble-home/issues" rel="noopener">tell us on GitHub</a>. Do not turn it on for two boxes on the same lights.</p>
+<div class="bar"><button id="asapp-apply" disabled>Apply and restart</button><span id="asapp-msg" class="muted"></span></div>
+</div>
 <script type="module">
 import { extract, toImportPayload } from "/amble/importer.js";
 // cloud:start
