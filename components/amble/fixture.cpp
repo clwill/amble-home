@@ -157,31 +157,49 @@ uint16_t box_address(uint16_t derived, bool send_as_app) {
 }
 
 // Deliberately not a JSON parser: a lenient one accepts trailing data and repeated
-// keys, and this body changes the box's mesh identity. Whitespace aside, the body
-// must be one of exactly two texts.
+// keys, and this body changes the box's mesh identity. The body is matched token
+// by token over exactly `len` bytes: whitespace may sit between tokens, never
+// inside one, and nothing may follow the closing brace (an embedded NUL included).
 bool parse_advanced(const char *json, size_t len, bool *send_as_app) {
   if (json == nullptr || send_as_app == nullptr || len == 0 || len > 64)
     return false;
-  char compact[32];
-  size_t n = 0;
-  for (size_t i = 0; i < len; i++) {
-    char c = json[i];
-    if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
-      continue;
-    if (n >= sizeof(compact) - 1)
+  size_t at = 0;
+  auto skip_ws = [&]() {
+    while (at < len && (json[at] == ' ' || json[at] == '\t' || json[at] == '\r' || json[at] == '\n'))
+      at++;
+  };
+  auto take = [&](const char *token) {
+    size_t n = strlen(token);
+    if (len - at < n || memcmp(json + at, token, n) != 0)
       return false;
-    compact[n++] = c;
-  }
-  compact[n] = '\0';
-  if (strcmp(compact, "{\"send_as_app\":true}") == 0) {
-    *send_as_app = true;
+    at += n;
     return true;
-  }
-  if (strcmp(compact, "{\"send_as_app\":false}") == 0) {
-    *send_as_app = false;
-    return true;
-  }
-  return false;
+  };
+  bool value;
+  skip_ws();
+  if (!take("{"))
+    return false;
+  skip_ws();
+  if (!take("\"send_as_app\""))
+    return false;
+  skip_ws();
+  if (!take(":"))
+    return false;
+  skip_ws();
+  if (take("true"))
+    value = true;
+  else if (take("false"))
+    value = false;
+  else
+    return false;
+  skip_ws();
+  if (!take("}"))
+    return false;
+  skip_ws();
+  if (at != len)
+    return false;
+  *send_as_app = value;
+  return true;
 }
 
 uint16_t derive_own_address(uint16_t seed, const Fixture *fixtures, uint8_t count) {

@@ -179,6 +179,18 @@ TEST(parse_advanced_refuses_trailing_data_and_repeated_keys) {
   CHECK(!adv(R"({"send_as_app":true,})", &v));
   CHECK(!v);
 }
+TEST(parse_advanced_refuses_whitespace_inside_a_token_and_an_embedded_nul) {
+  bool v = false;
+  CHECK(!adv(R"({"send_as_app":tr ue})", &v));
+  CHECK(!adv(R"({"send _as_app":true})", &v));
+  CHECK(!adv(R"({"send_as_app":truefalse})", &v));
+  const char nul_tail[] = "{\"send_as_app\":true}\0x";       // 23 bytes with the junk after the NUL
+  CHECK(!parse_advanced(nul_tail, sizeof(nul_tail) - 1, &v));
+  const char nul_inside[] = "{\"send_as_app\":true\0}";
+  CHECK(!parse_advanced(nul_inside, sizeof(nul_inside) - 1, &v));
+  CHECK(!parse_advanced("{\"send_as_app\":true}", 19, &v));  // the 20-byte body cut one byte short, losing the brace
+  CHECK(!v);
+}
 TEST(parse_advanced_refuses_anything_else_and_leaves_the_output_alone) {
   bool v = true;
   CHECK(!adv("", &v)); CHECK(!adv("true", &v)); CHECK(!adv("[]", &v)); CHECK(!adv("{}", &v));

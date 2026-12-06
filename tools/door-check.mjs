@@ -128,6 +128,12 @@ const srv = http.createServer((q, s) => {
     if (u === "/amble/identify" && q.method === "POST") return json(s, 200, { ok: true });
     if (u === "/amble/advanced" && q.method === "POST") {
       if (box.advDrop) return q.socket.destroy();  // the request is lost: no answer at all
+      if (box.advHalf) {  // the box took the change, but its answer is cut off after the headers
+        let hb = {}; try { hb = JSON.parse(body); } catch { /* stays empty */ }
+        setTimeout(() => { status.send_as_app = !!hb.send_as_app; }, 1200);
+        s.writeHead(200, { "content-type": "application/json", "content-length": 40 }); s.write('{"ok"');
+        return setTimeout(() => q.socket.destroy(), 100);
+      }
       let b = {}; try { b = JSON.parse(body); } catch { /* stays empty */ }
       // The stand-in for the box's store-then-reboot: the new value (or the error) shows in /amble/status a moment later.
       setTimeout(() => { if (box.advFail) status.advanced_error = "could not store the setting"; else status.send_as_app = !!b.send_as_app; }, 1200);
@@ -455,6 +461,17 @@ try {
   a0 = await adv();
   check(a0.checked && !a0.apply && !(await page.evaluate(() => document.querySelector("#asapp").disabled)), "advanced: a lost request leaves the box as the box reports it, controls usable");
   box.advDrop = false;
+  // An answer cut off after its headers is not a refusal: the page watches the box and confirms what it did.
+  box.advHalf = true;
+  await goto();
+  const before = (await adv()).checked;
+  await page.click("#asapp");
+  await page.click("#asapp-apply");
+  await page.waitForFunction(() => /^(On|Off)\./.test(document.querySelector("#asapp-msg").textContent), { timeout: 40000 });
+  a0 = await adv();
+  check(a0.checked === !before && !a0.apply, "advanced: an unreadable acknowledgement is followed to the box's own report, not treated as a refusal");
+  box.advHalf = false;
+  check(/id="asapp" disabled/.test(fs.readFileSync(dist + "/edit.html", "utf8")), "advanced: the checkbox is disabled in the markup until the box has reported its setting");
   // The box's setting unknown on open: nothing can be applied.
   box.statusDown = true;
   await goto();

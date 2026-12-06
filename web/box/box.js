@@ -260,9 +260,15 @@ if (typeof document !== "undefined") {
     return pin ? { "X-Amble-Pin": pin } : {};
   };
   // One retry with a freshly prompted PIN on 401; a 429 is reported, not retried.
-  async function post(path, body) {
+  // `timeoutMs`, when given, bounds each attempt: the fetch is aborted (and rejects) when it runs out, so a
+  // late answer can never start a PIN prompt or a retry after the caller has moved on.
+  async function post(path, body, timeoutMs) {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...headers() }, body: JSON.stringify(body) });
+      const ctl = timeoutMs ? new AbortController() : null;
+      const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+      let res;
+      try { res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...headers() }, body: JSON.stringify(body), signal: ctl?.signal }); }
+      finally { if (timer) clearTimeout(timer); }
       let j = {};
       try { j = await res.json(); } catch { /* fixed text below */ }
       if (res.status === 401 && j.error === "locked") return { ok: false, error: lockedText(j) };
@@ -507,12 +513,13 @@ if (typeof document !== "undefined") {
           // Every way out goes through here: the controls come back showing what the box last reported.
           const settle = (t, now) => { if (typeof now === "boolean") running = now; busy = false; $("asapp-msg").textContent = t; show(); };
           $("asapp-msg").textContent = "Saving…";
-          let r = null;  // stays null when the POST was lost: the box may still have received it
-          try {
-            r = await Promise.race([post("/amble/advanced", { send_as_app: want }), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ADVANCED_POST_MS))]);
-          } catch { /* watched below */ }
-          if (r && !r.ok) return settle(r.error);
-          const until = Date.now() + (r ? ADVANCED_DEADLINE_MS : ADVANCED_LOST_MS);
+          let r = null;  // stays null when the POST was lost or timed out: the box may still have received it
+          try { r = await post("/amble/advanced", { send_as_app: want }, ADVANCED_POST_MS); } catch { /* watched below */ }
+          // Only the box saying no is a refusal. An acknowledgement that could not be read (the answer cut off
+          // after its headers) is unknown, like a lost one: the box is watched either way.
+          if (r?.ok === false) return settle(r.error);
+          const acked = r?.ok === true;
+          const until = Date.now() + (acked ? ADVANCED_DEADLINE_MS : ADVANCED_LOST_MS);
           let last;
           while (Date.now() < until) {
             await new Promise((res) => setTimeout(res, 1000));
@@ -522,7 +529,7 @@ if (typeof document !== "undefined") {
             const o = advancedOutcome(s, want);
             if (o.done) return settle(o.message, o.ok ? want : last);
           }
-          settle(r ? "The box did not confirm the change. Reload the page to check." : "The box did not answer. Nothing was changed, as far as this page can tell; reload to check.", last);
+          settle(acked ? "The box did not confirm the change. Reload the page to check." : "The box did not answer. Reload the page to see what it is set to.", last);
         });
       }
       $("setpin").addEventListener("click", async () => {
