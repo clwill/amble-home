@@ -260,17 +260,19 @@ if (typeof document !== "undefined") {
     return pin ? { "X-Amble-Pin": pin } : {};
   };
   // One retry with a freshly prompted PIN on 401; a 429 is reported, not retried.
-  // `timeoutMs`, when given, bounds each attempt: the fetch is aborted (and rejects) when it runs out, so a
+  // `timeoutMs`, when given, bounds each attempt, headers and body: the fetch is aborted (and rejects) when it runs out, so a
   // late answer can never start a PIN prompt or a retry after the caller has moved on.
   async function post(path, body, timeoutMs) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const ctl = timeoutMs ? new AbortController() : null;
       const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
-      let res;
-      try { res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...headers() }, body: JSON.stringify(body), signal: ctl?.signal }); }
-      finally { if (timer) clearTimeout(timer); }
-      let j = {};
-      try { j = await res.json(); } catch { /* fixed text below */ }
+      let res, j = {};
+      // The deadline covers the answer's body too: a body that stalls is aborted and rejects here, before
+      // any status is acted on, so it can neither prompt for a PIN nor retry.
+      try {
+        res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...headers() }, body: JSON.stringify(body), signal: ctl?.signal });
+        try { j = await res.json(); } catch { if (ctl?.signal.aborted) throw new Error("timeout"); /* else: fixed text below */ }
+      } finally { if (timer) clearTimeout(timer); }
       if (res.status === 401 && j.error === "locked") return { ok: false, error: lockedText(j) };
       if (res.status === 401 && attempt === 0) {
         const pin = prompt("This box has a PIN. Enter it:");
