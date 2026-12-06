@@ -168,6 +168,16 @@ TEST(parse_advanced_accepts_exactly_one_boolean) {
   bool v = false;
   CHECK(adv(R"({"send_as_app":true})", &v)); CHECK(v);
   CHECK(adv(R"({"send_as_app":false})", &v)); CHECK(!v);
+  CHECK(adv("{ \"send_as_app\" : true }\n", &v)); CHECK(v);
+}
+TEST(parse_advanced_refuses_trailing_data_and_repeated_keys) {
+  bool v = false;
+  CHECK(!adv(R"({"send_as_app":true}x)", &v));
+  CHECK(!adv(R"({"send_as_app":true}{"send_as_app":false})", &v));
+  CHECK(!adv(R"({"send_as_app":false,"send_as_app":true})", &v));
+  CHECK(!adv(R"(x{"send_as_app":true})", &v));
+  CHECK(!adv(R"({"send_as_app":true,})", &v));
+  CHECK(!v);
 }
 TEST(parse_advanced_refuses_anything_else_and_leaves_the_output_alone) {
   bool v = true;

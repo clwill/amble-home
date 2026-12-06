@@ -130,7 +130,7 @@ class AmbleComponent : public Component {
   bool send_as_app_{false};
   void load_send_as_app_();
   void process_pending_advanced_();
-  std::atomic<int> advanced_pending_{-1};  // -1 none, 0 turn off, 1 turn on, 2 stored and rebooting
+  std::atomic<int> advanced_pending_{-1};  // -1 none, 0 turn off, 1 turn on, 2 stored and rebooting, 3 being queued
   std::atomic<bool> advanced_busy_{false};
   std::atomic<const char *> advanced_error_{""};
   NvsBackend nvs_;

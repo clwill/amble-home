@@ -76,7 +76,8 @@ constexpr uint16_t APP_ADDRESS = 0x0001;
 // the experimental "send as the amaran app" option on, the box takes the app's
 // address instead of its own (docs/decisions.md, 2026-12-06).
 uint16_t box_address(uint16_t derived, bool send_as_app);
-// Parses the body of POST /amble/advanced: exactly {"send_as_app": true|false}.
+// The body of POST /amble/advanced: exactly {"send_as_app":true} or {"send_as_app":false},
+// whitespace between tokens aside. Nothing before, after or beside it.
 bool parse_advanced(const char *json, size_t len, bool *send_as_app);
 const char *parse_error_text(ParseError e);
 

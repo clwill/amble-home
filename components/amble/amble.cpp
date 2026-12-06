@@ -511,22 +511,27 @@ void AmbleComponent::load_send_as_app_() {
 }
 
 bool AmbleComponent::queue_send_as_app(bool on) {
+  // Reserve (3), set what the page reads, and only then hand the request to the
+  // loop: the loop acts on 0 and 1 alone, so it can never finish a request whose
+  // error and busy flags this task has yet to initialize.
   int none = -1;
-  if (!this->advanced_pending_.compare_exchange_strong(none, on ? 1 : 0))
+  if (!this->advanced_pending_.compare_exchange_strong(none, 3))
     return false;
   this->advanced_error_.store("");
   this->advanced_busy_.store(true);
+  this->advanced_pending_.store(on ? 1 : 0);
   return true;
 }
 
 void AmbleComponent::process_pending_advanced_() {
   int want = this->advanced_pending_.load();
   if (want != 0 && want != 1)
-    return;  // nothing queued, or stored already and waiting for the reboot (2)
+    return;  // nothing queued, one being queued (3), or stored and waiting for the reboot (2)
   bool on = want == 1;
+  // Every way out publishes the outcome first and frees the slot last.
   if (on == this->send_as_app_) {  // already running that way: nothing to store, no reboot
-    this->advanced_pending_.store(-1);
     this->advanced_busy_.store(false);
+    this->advanced_pending_.store(-1);
     return;
   }
   uint8_t v = 1;
@@ -542,8 +547,8 @@ void AmbleComponent::process_pending_advanced_() {
   } else {
     this->advanced_error_.store("could not store the setting");
     ESP_LOGE(TAG, "send as the amaran app: NVS write failed; setting unchanged");
-    this->advanced_pending_.store(-1);
     this->advanced_busy_.store(false);
+    this->advanced_pending_.store(-1);
   }
 }
 

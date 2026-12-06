@@ -156,19 +156,32 @@ uint16_t box_address(uint16_t derived, bool send_as_app) {
   return send_as_app ? APP_ADDRESS : derived;
 }
 
+// Deliberately not a JSON parser: a lenient one accepts trailing data and repeated
+// keys, and this body changes the box's mesh identity. Whitespace aside, the body
+// must be one of exactly two texts.
 bool parse_advanced(const char *json, size_t len, bool *send_as_app) {
   if (json == nullptr || send_as_app == nullptr || len == 0 || len > 64)
     return false;
-  JsonDocument doc;
-  if (deserializeJson(doc, json, len))
-    return false;
-  if (!doc.is<JsonObject>())
-    return false;
-  JsonObject root = doc.as<JsonObject>();
-  if (root.size() != 1 || !root["send_as_app"].is<bool>())
-    return false;
-  *send_as_app = root["send_as_app"].as<bool>();
-  return true;
+  char compact[32];
+  size_t n = 0;
+  for (size_t i = 0; i < len; i++) {
+    char c = json[i];
+    if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+      continue;
+    if (n >= sizeof(compact) - 1)
+      return false;
+    compact[n++] = c;
+  }
+  compact[n] = '\0';
+  if (strcmp(compact, "{\"send_as_app\":true}") == 0) {
+    *send_as_app = true;
+    return true;
+  }
+  if (strcmp(compact, "{\"send_as_app\":false}") == 0) {
+    *send_as_app = false;
+    return true;
+  }
+  return false;
 }
 
 uint16_t derive_own_address(uint16_t seed, const Fixture *fixtures, uint8_t count) {

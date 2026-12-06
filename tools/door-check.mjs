@@ -127,6 +127,7 @@ const srv = http.createServer((q, s) => {
     }
     if (u === "/amble/identify" && q.method === "POST") return json(s, 200, { ok: true });
     if (u === "/amble/advanced" && q.method === "POST") {
+      if (box.advDrop) return q.socket.destroy();  // the request is lost: no answer at all
       let b = {}; try { b = JSON.parse(body); } catch { /* stays empty */ }
       // The stand-in for the box's store-then-reboot: the new value (or the error) shows in /amble/status a moment later.
       setTimeout(() => { if (box.advFail) status.advanced_error = "could not store the setting"; else status.send_as_app = !!b.send_as_app; }, 1200);
@@ -445,6 +446,21 @@ try {
   await page.waitForFunction(() => /^Not changed/.test(document.querySelector("#asapp-msg").textContent), { timeout: 15000 });
   a0 = await adv();
   check(a0.checked && !a0.apply && a0.msg === "Not changed: could not store the setting", "advanced: a store failure says so and puts the box back as it was");
+  // A lost POST: the controls come back, showing what the box reports, with a message that says so.
+  status.advanced_error = ""; box.advFail = false; box.advDrop = true;
+  await goto();
+  await page.click("#asapp");
+  await page.click("#asapp-apply");
+  await page.waitForFunction(() => /did not answer/.test(document.querySelector("#asapp-msg").textContent), { timeout: 40000 });
+  a0 = await adv();
+  check(a0.checked && !a0.apply && !(await page.evaluate(() => document.querySelector("#asapp").disabled)), "advanced: a lost request leaves the box as the box reports it, controls usable");
+  box.advDrop = false;
+  // The box's setting unknown on open: nothing can be applied.
+  box.statusDown = true;
+  await goto();
+  const dead = await page.evaluate(() => ({ box: document.querySelector("#asapp").disabled, apply: document.querySelector("#asapp-apply").disabled, msg: document.querySelector("#asapp-msg").textContent }));
+  check(dead.box && dead.apply && /Could not read/.test(dead.msg), "advanced: with the box's setting unknown, the checkbox and Apply are both off and the page says why");
+  box.statusDown = false;
   status.send_as_app = false; status.advanced_error = ""; box.advFail = false; box.reqs.length = 0;
 
   // An unknown saved region is not sent to fetchMesh

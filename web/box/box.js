@@ -164,10 +164,12 @@ export function pinOutcome(status, wantSet) {
 export function advancedOutcome(status, want) {
   if (!status) return { done: false };
   if (status.advanced_error) return { done: true, ok: false, message: "Not changed: " + status.advanced_error };
-  if (!!status.send_as_app !== want) return { done: false };
+  if (status.send_as_app !== want) return { done: false };  // only the box saying so counts, never a missing field
   return { done: true, ok: true, message: want ? "On. This box now sends as the amaran app." : "Off. This box sends from its own address again." };
 }
 export const ADVANCED_DEADLINE_MS = 60000;
+export const ADVANCED_POST_MS = 8000;      // a POST that has not answered by then is treated as lost
+export const ADVANCED_LOST_MS = 20000;     // how long to watch the box after a lost POST: it may have got it
 
 // What Save sends: the importer's payload for the checked rows only.
 export function selectedPayload(result, rows, toImportPayload) {
@@ -225,7 +227,7 @@ export function lampHtml(line) {
 // The Home page's one-line mesh summary. The box's own node address is shown so
 // two boxes can be told apart on the mesh as well as by name.
 export function meshLine(s) {
-  if (!s?.mesh?.up) return s?.mesh?.error ? "mesh down: " + s.mesh.error : "mesh starting";
+  if (!s?.mesh?.up) return (s?.mesh?.error ? "mesh down: " + s.mesh.error : "mesh starting") + (s?.send_as_app ? " · send as the amaran app is on (experimental)" : "");
   const line = s.mesh.own ? `mesh up · this box is node ${hex4(s.mesh.own)}` : "mesh up";
   return s.send_as_app ? line + " · sending as the amaran app (experimental)" : line;
 }
@@ -488,30 +490,39 @@ if (typeof document !== "undefined") {
         $("copypath").textContent = copied ? "Copied" : "Selected: press ⌘C";
       });
       // Advanced: one checkbox, applied only on the button; the box reboots to change its mesh address.
+      // `running` is what the box last said it runs with; null until it has said so, and then nothing can be applied.
       if ($("asapp")) {
-        let running = !!status?.send_as_app, busy = false;
-        const sync = () => { $("asapp-apply").disabled = busy || $("asapp").checked === running; };
-        $("asapp").checked = running; sync();
+        let running = typeof status?.send_as_app === "boolean" ? status.send_as_app : null, busy = false;
+        const sync = () => {
+          $("asapp").disabled = busy || running === null;
+          $("asapp-apply").disabled = busy || running === null || $("asapp").checked === running;
+        };
+        const show = () => { if (running !== null) $("asapp").checked = running; sync(); };
+        show();
+        if (running === null) $("asapp-msg").textContent = "Could not read this box's setting. Reload the page.";
         $("asapp").addEventListener("change", sync);
         $("asapp-apply").addEventListener("click", async () => {
           const want = $("asapp").checked;
-          busy = true; sync(); $("asapp").disabled = true;
-          const fail = (t) => { $("asapp-msg").textContent = t; $("asapp").checked = running; $("asapp").disabled = false; busy = false; sync(); };
-          const r = await post("/amble/advanced", { send_as_app: want });
-          if (!r.ok) return fail(r.error);
-          $("asapp-msg").textContent = "Saved. The box is restarting…";
-          const until = Date.now() + ADVANCED_DEADLINE_MS;
+          busy = true; sync();
+          // Every way out goes through here: the controls come back showing what the box last reported.
+          const settle = (t, now) => { if (typeof now === "boolean") running = now; busy = false; $("asapp-msg").textContent = t; show(); };
+          $("asapp-msg").textContent = "Saving…";
+          let r = null;  // stays null when the POST was lost: the box may still have received it
+          try {
+            r = await Promise.race([post("/amble/advanced", { send_as_app: want }), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ADVANCED_POST_MS))]);
+          } catch { /* watched below */ }
+          if (r && !r.ok) return settle(r.error);
+          const until = Date.now() + (r ? ADVANCED_DEADLINE_MS : ADVANCED_LOST_MS);
+          let last;
           while (Date.now() < until) {
             await new Promise((res) => setTimeout(res, 1000));
-            let o;
-            try { o = advancedOutcome(await getStatus(), want); } catch { continue; }
-            if (!o.done) continue;
-            if (!o.ok) return fail(o.message);
-            running = want; busy = false; $("asapp").disabled = false; sync();
-            $("asapp-msg").textContent = o.message;
-            return;
+            let s;
+            try { s = await getStatus(); } catch { continue; }
+            last = s?.send_as_app;
+            const o = advancedOutcome(s, want);
+            if (o.done) return settle(o.message, o.ok ? want : last);
           }
-          fail("The box did not confirm the change; reload to check.");
+          settle(r ? "The box did not confirm the change. Reload the page to check." : "The box did not answer. Nothing was changed, as far as this page can tell; reload to check.", last);
         });
       }
       $("setpin").addEventListener("click", async () => {

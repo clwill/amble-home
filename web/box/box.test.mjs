@@ -139,13 +139,17 @@ test("advancedOutcome: waits through the reboot, then confirms on, off, or the b
   assert.deepEqual(advancedOutcome(null, true), { done: false });
   assert.deepEqual(advancedOutcome({ send_as_app: false, advanced_error: "" }, true), { done: false });
   assert.deepEqual(advancedOutcome({ send_as_app: true, advanced_error: "" }, true), { done: true, ok: true, message: "On. This box now sends as the amaran app." });
-  assert.deepEqual(advancedOutcome({ advanced_error: "" }, false), { done: true, ok: true, message: "Off. This box sends from its own address again." });
+  assert.deepEqual(advancedOutcome({ send_as_app: false, advanced_error: "" }, false), { done: true, ok: true, message: "Off. This box sends from its own address again." });
+  assert.deepEqual(advancedOutcome({ advanced_error: "" }, false), { done: false });  // a status without the field confirms nothing
+  assert.deepEqual(advancedOutcome({ send_as_app: 1, advanced_error: "" }, true), { done: false });
   assert.deepEqual(advancedOutcome({ send_as_app: false, advanced_error: "could not store the setting" }, true), { done: true, ok: false, message: "Not changed: could not store the setting" });
 });
 test("meshLine says so when the box sends as the amaran app", () => {
   assert.equal(meshLine({ send_as_app: true, mesh: { up: true, own: 1 } }), "mesh up · this box is node 0x0001 · sending as the amaran app (experimental)");
   assert.equal(meshLine({ send_as_app: false, mesh: { up: true, own: 0x72c3 } }), "mesh up · this box is node 0x72C3");
-  assert.equal(meshLine({ send_as_app: true, mesh: { up: false } }), "mesh starting");
+  assert.equal(meshLine({ send_as_app: true, mesh: { up: false } }), "mesh starting · send as the amaran app is on (experimental)");
+  assert.equal(meshLine({ send_as_app: true, mesh: { up: false, error: "x" } }), "mesh down: x · send as the amaran app is on (experimental)");
+  assert.equal(meshLine({ mesh: { up: false } }), "mesh starting");
 });
 test("meshLine names the box's own node; applyName takes only a hostname", () => {
   assert.equal(meshLine({ mesh: { up: true, own: 0x72c3 } }), "mesh up · this box is node 0x72C3");
