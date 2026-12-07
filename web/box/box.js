@@ -273,10 +273,15 @@ if (typeof document !== "undefined") {
         res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...headers() }, body: JSON.stringify(body), signal: ctl?.signal });
         try { j = await res.json(); } catch { if (ctl?.signal.aborted) throw new Error("timeout"); /* else: fixed text below */ }
       } finally { if (timer) clearTimeout(timer); }
-      if (res.status === 401 && j.error === "locked") return { ok: false, error: lockedText(j) };
+      if (res.status === 401 && j.error === "locked") {
+        // Locked on the retry: the PIN just typed was the try that locked the box, so it was wrong. Not kept.
+        if (attempt === 1) sessionStorage.removeItem(pinKey);
+        return { ok: false, error: lockedText(j) };
+      }
       if (res.status === 401 && attempt === 0) {
         const pin = prompt("This box has a PIN. Enter it:");
-        if (!pin) return { ok: false, error: "PIN required" };
+        // Whatever PIN was kept has just been refused; a cancelled prompt must not leave it to be resent.
+        if (!pin) { sessionStorage.removeItem(pinKey); return { ok: false, error: "PIN required" }; }
         sessionStorage.setItem(pinKey, pin);
         continue;
       }
@@ -396,11 +401,12 @@ if (typeof document !== "undefined") {
           try { return await op(); } catch (e) {
             if (!(e instanceof cloud.CloudError && e.kind === "box" && e.detail === "pin")) throw e;
             const pin = window.prompt("This box has a PIN. Enter it:");
-            if (!pin) throw e;
+            if (!pin) { sessionStorage.removeItem(pinKey); throw e; }  // the kept PIN was just refused: not resent
             sessionStorage.setItem(pinKey, pin);
             try { return await op(); } catch (e2) {
-              // Same as post(): a refused PIN is not kept, so a typo isn't resent for the rest of the session.
-              if (e2 instanceof cloud.CloudError && e2.kind === "box" && e2.detail === "pin") sessionStorage.removeItem(pinKey);
+              // Same as post(): a refused PIN is not kept, so a typo isn't resent for the rest of the session;
+              // nor is one whose try locked the box.
+              if (e2 instanceof cloud.CloudError && e2.kind === "box" && (e2.detail === "pin" || e2.detail === "locked")) sessionStorage.removeItem(pinKey);
               throw e2;
             }
           }

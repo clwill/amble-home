@@ -103,7 +103,11 @@ const srv = http.createServer((q, s) => {
   q.on("data", (c) => (body += c));
   q.on("end", () => {
     box.reqs.push({ method: q.method, url: q.url, headers: JSON.stringify(q.headers), body });
-    if (box.requirePin && (u.startsWith("/amble/cloud/") || u === "/amble/identify") && q.headers["x-amble-pin"] !== "4321") { box.refused++; return json(s, 401, { ok: false, error: "pin required" }); }
+    if (box.requirePin && (u.startsWith("/amble/cloud/") || u === "/amble/identify" || u === "/amble/advanced") && q.headers["x-amble-pin"] !== "4321") {
+      box.refused++;
+      // lockAt: the refusal that locks the box, as the real one does on the fifth wrong PIN.
+      return json(s, 401, box.lockAt && box.refused >= box.lockAt ? { ok: false, error: "locked", retry_ms: 30000 } : { ok: false, error: "pin required" });
+    }
     if (u === "/amble/cloud/login" && q.method === "POST") {
       let b = {}; try { b = JSON.parse(body); } catch { /* stays empty */ }
       if (b.email === "pin401@example.invalid") return json(s, 401, { ok: false, error: "pin required" });
@@ -432,6 +436,32 @@ try {
   await page.waitForFunction(() => document.querySelector("#msg").textContent !== "", { timeout: 5000 });
   check((await text("#msg")) === "Flashing…" && (await page.evaluate(() => window.__promptCalls.length)) === 2 && (await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === "4321", "PIN typo (ID): next press prompts again, flashes, keeps the right PIN");
   await page.evaluate(() => { sessionStorage.removeItem("amble_pin"); window.__promptReply = null; window.__promptCalls = []; });
+  // A typo that is the try which locks the box is not kept either (ID, then the account door).
+  await page.evaluate(() => { sessionStorage.removeItem("amble_pin"); window.__promptCalls = []; window.__promptReply = "4312"; document.querySelector("#msg").textContent = ""; });
+  box.refused = 0; box.lockAt = 2;
+  await page.click("#rows button[data-id]");
+  await page.waitForFunction(() => document.querySelector("#msg").textContent !== "", { timeout: 5000 });
+  check(box.refused === 2 && (await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === null, "PIN typo that locks the box (ID): nothing stored");
+  // A kept PIN the box refuses, then a cancelled prompt: the stale PIN is dropped, not resent on the next press.
+  box.lockAt = 0; box.refused = 0;
+  await page.evaluate(() => { sessionStorage.setItem("amble_pin", "9999"); window.__promptCalls = []; window.__promptReply = null; document.querySelector("#msg").textContent = ""; });
+  await page.click("#rows button[data-id]");
+  await page.waitForFunction(() => document.querySelector("#msg").textContent !== "", { timeout: 5000 });
+  check(box.refused === 1 && (await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === null, "stale PIN (ID): a cancelled prompt drops it");
+  await page.evaluate(() => { sessionStorage.setItem("amble_pin", "9999"); window.__promptCalls = []; window.__promptReply = null; });
+  box.refused = 0;
+  await enter("one@example.invalid");
+  await submit();
+  await page.waitForFunction(() => /asks for its PIN/.test(document.querySelector("#acct-msg").textContent), { timeout: 15000 });
+  check(box.refused === 1 && (await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === null, "stale PIN (account door): a cancelled prompt drops it");
+  await page.evaluate(() => { sessionStorage.removeItem("amble_pin"); window.__promptCalls = []; window.__promptReply = "4312"; });
+  box.refused = 0; box.lockAt = 2;
+  await enter("one@example.invalid");
+  await submit();
+  await page.waitForFunction(() => /locked/.test(document.querySelector("#acct-msg").textContent), { timeout: 15000 });
+  check(box.refused === 2 && (await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === null, "PIN typo that locks the box (account door): nothing stored");
+  box.lockAt = 0; box.refused = 0;
+  await page.evaluate(() => { sessionStorage.removeItem("amble_pin"); window.__promptCalls = []; window.__promptReply = null; });
   box.requirePin = false; box.reqs.length = 0;
 
   // Advanced: send as the amaran app. Off and idle on open; Apply posts exactly the choice and waits for the box to report it.
