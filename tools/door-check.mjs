@@ -460,6 +460,27 @@ try {
   await submit();
   await page.waitForFunction(() => /locked/.test(document.querySelector("#acct-msg").textContent), { timeout: 15000 });
   check(box.refused === 2 && (await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === null, "PIN typo that locks the box (account door): nothing stored");
+  // A lockout on the first try, before any prompt, leaves a kept PIN alone: it may be right, locked out by someone else.
+  box.lockAt = 1; box.refused = 0;
+  await page.evaluate(() => { sessionStorage.setItem("amble_pin", "9999"); window.__promptCalls = []; window.__promptReply = null; document.querySelector("#msg").textContent = ""; });
+  await page.click("#rows button[data-id]");
+  await page.waitForFunction(() => document.querySelector("#msg").textContent !== "", { timeout: 5000 });
+  check((await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === "9999" && (await page.evaluate(() => window.__promptCalls.length)) === 0, "first-try lockout (ID): the kept PIN stays, no prompt");
+  box.refused = 0;
+  await enter("one@example.invalid");
+  await submit();
+  await page.waitForFunction(() => /locked/.test(document.querySelector("#acct-msg").textContent), { timeout: 15000 });
+  check((await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === "9999" && (await page.evaluate(() => window.__promptCalls.length)) === 0, "first-try lockout (account door): the kept PIN stays, no prompt");
+  // A refusal that comes back late does not erase the right PIN another action stored meanwhile.
+  box.lockAt = 0; box.refused = 0;
+  await page.evaluate(() => {
+    sessionStorage.setItem("amble_pin", "9999"); window.__promptCalls = [];
+    window.prompt = (m) => { window.__promptCalls.push(m); if (window.__promptCalls.length === 1) return "4321"; return null; };
+  });
+  await page.evaluate(() => { const b = document.querySelector("#rows button[data-id]"); b.click(); b.click(); });
+  await new Promise((r) => setTimeout(r, 2500));
+  check((await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === "4321", "overlapping actions: a late cancelled prompt leaves the right PIN another action stored");
+  await page.evaluate(() => { window.prompt = (m) => { window.__promptCalls.push(m); return window.__promptReply; }; });
   box.lockAt = 0; box.refused = 0;
   await page.evaluate(() => { sessionStorage.removeItem("amble_pin"); window.__promptCalls = []; window.__promptReply = null; });
   box.requirePin = false; box.reqs.length = 0;

@@ -262,8 +262,12 @@ if (typeof document !== "undefined") {
   // One retry with a freshly prompted PIN on 401; a 429 is reported, not retried.
   // `timeoutMs`, when given, bounds each attempt, headers and body: the fetch is aborted (and rejects) when it runs out, so a
   // late answer can never start a PIN prompt or a retry after the caller has moved on.
+  // Drops the kept PIN only if it is still the one that was refused: another action, running at the same
+  // time, may have stored the right one since.
+  const dropPin = (sent) => { if (sessionStorage.getItem(pinKey) === sent) sessionStorage.removeItem(pinKey); };
   async function post(path, body, timeoutMs) {
     for (let attempt = 0; attempt < 2; attempt++) {
+      const sent = sessionStorage.getItem(pinKey);  // the PIN this attempt carries
       const ctl = timeoutMs ? new AbortController() : null;
       const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
       let res, j = {};
@@ -275,18 +279,18 @@ if (typeof document !== "undefined") {
       } finally { if (timer) clearTimeout(timer); }
       if (res.status === 401 && j.error === "locked") {
         // Locked on the retry: the PIN just typed was the try that locked the box, so it was wrong. Not kept.
-        if (attempt === 1) sessionStorage.removeItem(pinKey);
+        if (attempt === 1) dropPin(sent);
         return { ok: false, error: lockedText(j) };
       }
       if (res.status === 401 && attempt === 0) {
         const pin = prompt("This box has a PIN. Enter it:");
         // Whatever PIN was kept has just been refused; a cancelled prompt must not leave it to be resent.
-        if (!pin) { sessionStorage.removeItem(pinKey); return { ok: false, error: "PIN required" }; }
+        if (!pin) { dropPin(sent); return { ok: false, error: "PIN required" }; }
         sessionStorage.setItem(pinKey, pin);
         continue;
       }
       // A refused retry means the typed PIN was wrong; dropping it lets the next action prompt again.
-      if (res.status === 401) sessionStorage.removeItem(pinKey);
+      if (res.status === 401) dropPin(sent);
       if (!res.ok) return { ok: false, error: j.error || `HTTP ${res.status}` };
       return j;
     }
@@ -398,15 +402,16 @@ if (typeof document !== "undefined") {
         };
         // A PIN refusal on a cloud route: ask once, keep the PIN where post() keeps it, retry once.
         const withPin = async (op) => {
+          const sent = sessionStorage.getItem(pinKey);  // the PIN the first try carries
           try { return await op(); } catch (e) {
             if (!(e instanceof cloud.CloudError && e.kind === "box" && e.detail === "pin")) throw e;
             const pin = window.prompt("This box has a PIN. Enter it:");
-            if (!pin) { sessionStorage.removeItem(pinKey); throw e; }  // the kept PIN was just refused: not resent
+            if (!pin) { dropPin(sent); throw e; }  // the kept PIN was just refused: not resent
             sessionStorage.setItem(pinKey, pin);
             try { return await op(); } catch (e2) {
               // Same as post(): a refused PIN is not kept, so a typo isn't resent for the rest of the session;
               // nor is one whose try locked the box.
-              if (e2 instanceof cloud.CloudError && e2.kind === "box" && (e2.detail === "pin" || e2.detail === "locked")) sessionStorage.removeItem(pinKey);
+              if (e2 instanceof cloud.CloudError && e2.kind === "box" && (e2.detail === "pin" || e2.detail === "locked")) dropPin(pin);
               throw e2;
             }
           }
