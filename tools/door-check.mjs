@@ -478,7 +478,8 @@ try {
     window.prompt = (m) => { window.__promptCalls.push(m); if (window.__promptCalls.length === 1) return "4321"; return null; };
   });
   await page.evaluate(() => { const b = document.querySelector("#rows button[data-id]"); b.click(); b.click(); });
-  await new Promise((r) => setTimeout(r, 2500));
+  await page.waitForFunction(() => window.__promptCalls.length === 2, { timeout: 10000 });  // both refusals have come back
+  await new Promise((r) => setTimeout(r, 500));
   check((await page.evaluate(() => sessionStorage.getItem("amble_pin"))) === "4321", "overlapping actions: a late cancelled prompt leaves the right PIN another action stored");
   await page.evaluate(() => { window.prompt = (m) => { window.__promptCalls.push(m); return window.__promptReply; }; });
   box.lockAt = 0; box.refused = 0;

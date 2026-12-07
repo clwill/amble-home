@@ -4,6 +4,20 @@ Durable rationale for amble-home. Check here before questioning why something is
 
 ---
 
+## 2026-12-07 — An experimental option lets a box send as the amaran app; off by default, the box's own address stays the rule
+
+**Decision (Chris, on #22, 2026-12-06).** The box's Edit page gains an *Advanced (experimental)* section with one checkbox, *Send as the amaran app*. With it on, the box runs its mesh node at the amaran app's address instead of its own; with it off, which is the default and what every existing box keeps, nothing changes. It applies to the whole box, takes a restart, and is a stored setting a full erase removes. This amends the 2026-10-27 decision (every box is its own mesh node at its own address) and uses the revisit clause of 2026-12-01: sending as the app is no longer refused outright, it is a warned choice on the box's own page. The project's scope does not change: amaran lights are what is promised, and this option is how an Aputure light that needs it can be tried.
+
+**Why.** An MC Pro bought for the bench settled what #18 could only report. On factory firmware it ignored commands and status requests from the box's own address and from an unused address, and obeyed and answered from the app's address, starting at low sequence numbers. The cause is the light: it accepts light commands from one source address only. The risks that kept the box off that address in October were then measured where they could be. The app and the box took turns on the MC Pro with nothing lost in either direction. Both bench lights accepted sequence numbers the box had already used, so neither enforces the rule that would make it ignore one of two senders. On the reviewed build with the option on, the dev board ran its two lights for about two days with no status timeouts while the amaran app switched them, and the MC Pro was deleted and paired again in the app twice (one first attempt failed and succeeded unchanged on the retry; the second paired at once). What remains is what a bench cannot show: months of use, lights that do enforce the rule, and the weaker encryption that two senders on one address imply for light commands. Hence experimental, opt-in, and worded so on the page. People who need it become the long-term test.
+
+**Not tested.** A fixture firmware update in the amaran app with the option on (none was offered during the soak). Two boxes with the option on for the same lights is told against on the page and was not tried.
+
+**Rejected.** *Sending as the app always:* puts every user on two senders per address for the sake of two Aputure models. *Choosing per light:* the box is one mesh node with one address; two nodes in one box is a second design, and the per-light version is the same risk in miniature. *Detecting such lights and switching by itself:* a box that silently changes its identity is the opposite of a warned choice. *A separate firmware image:* a second thing to build, release and explain, where one checkbox does it. *Leaving the MC Pro as not supported:* reasonable for the light, but the option also gives the project its only long-running evidence about the app's address.
+
+**Revisit if** a light is found that ignores the app or the box once both send from the app's address, or users of the option report trouble over months (then the option goes, or gains a per-source sequence floor); or if an amaran light turns out to need it (then the default itself is reconsidered, as 2026-12-01 says).
+
+---
+
 ## 2026-12-01 — No API encryption on release builds for now
 
 **Decision (Chris, on PR #17).** Release builds keep the Home Assistant connection as it is: ESPHome's native API without `api: encryption:`. The pull request that turned on keyless encryption (Home Assistant sets a key for each box on first connect) is closed unmerged.

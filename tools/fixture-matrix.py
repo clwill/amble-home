@@ -16,6 +16,7 @@ DEFAULT_CONFIG = "/Applications/amaran Desktop.app/Contents/Resources/config"
 # Hand-maintained. Keyed by model code. Each entry: status, note (issue/date).
 # "tested"      = driven from Home Assistant through amble-home, with status read-back.
 # "reported"    = a user reports it does not work; the note says what and where.
+# "option"      = ignores a box at its own address; obeys with the experimental "Send as the amaran app" option on (Edit page, Advanced).
 # "production"  = drives the author's studio daily through an amble-home box since 2026-10-27; every mapped command in daily HA use.
 TESTED = {
     "40015": ("tested", "P60c: on/off, brightness, CCT, HSI, green/magenta, status read-back; milestone 2–4 acceptance, 2026-10-26"),
@@ -31,8 +32,8 @@ TESTED = {
     "400Z5": ("tested", "Verge Max: imported through the account door, then from HA on/off, brightness 1–100 %, CCT 2700/5000/6500 K, each read back; 2026-10-29"),
     "40035": ("tested", "reported by a user (#4, 2026-11-29): release 1.1.5 on a Freenove ESP32-S3, imported through the account door, then from HA on/off, brightness 1–100 %, CCT 2700–6500 K and a quick run of brightness changes, each read back from the fixture"),
     "05008": ("tested", "reported by a user (#4, 2026-11-29): release 1.1.5 on a Freenove ESP32-S3, imported through the account door, then from HA on/off, brightness 1–100 %, CCT 3200–6500 K, HSI colors and a quick run of brightness changes, each read back from the fixture"),
-    "05010": ("reported", "a second user reports (#18, 2026-12-03) the same behavior as the MT Pro on an MC Pro (firmware Control 2.5, BLE 1.69; hardware BLE 2.0): it ignores commands from the box; that user's plain MC (BLE hardware 1.0) works"),
-    "000F5": ("reported", "a user reports (#18, 2026-12-01) that an MT Pro on current fixture firmware answers status requests but ignores every command from the box, while other models on the same mesh obey; not confirmed on a second unit"),
+    "05010": ("option", "ignores a box that sends from its own address and obeys once *Send as the amaran app* is on: on/off, brightness, HSI color and status read-back on the author's bench (#22, 2026-12-06; factory firmware Control 2.5, BLE 1.69), alongside the amaran app, through two re-pairings. First reported on #18; that user's plain MC works without the option"),
+    "000F5": ("reported", "a user reports (#18, 2026-12-01) that an MT Pro on current fixture firmware answers status requests but ignores every command from the box, while other models on the same mesh obey; not confirmed on a second unit. The MC Pro behaves the same way and obeys with the experimental *Send as the amaran app* option (#22); that option is the thing to try, and nobody has yet reported an MT Pro with it"),
 }
 EXPECTED_SOON = {  # exact model name -> note; on order or arriving, a row people can watch
 }
@@ -116,7 +117,7 @@ def main():
         brand = p.get("vendor_name") or "–"
         st = TESTED.get(code)
         if st:
-            status = {"tested": "**Tested**", "production": "**Production**", "reported": "**Reported not working**"}[st[0]]
+            status = {"tested": "**Tested**", "production": "**Production**", "reported": "**Reported not working**", "option": "**Works with the experimental option**"}[st[0]]
             note = st[1]
         else:
             soon = EXPECTED_SOON.get(p["name"].strip())
@@ -140,7 +141,7 @@ def main():
         "",
         f"Generated {today} by `tools/fixture-matrix.py` from the amaran Desktop app's own tables (`product.json`, `fixture_config.json`, app bundle v1.1.03). Regenerate after an app update or a new test; edit the `TESTED` table in the script, never this file.",
         "",
-        "**Scope.** amble-home is built and tested for **amaran** lights with Home Assistant (decision 2026-12-01). The amaran app also pairs Aputure and SGC lights, and they share many of the same commands, so they may work: two Aputure models do (the Accent B7c and the MC) and two are reported not to (the MT Pro and the MC Pro, #18). The cause is not known. It is not the Bluetooth module: both report BLE firmware 1.69 on BLE hardware 2.0 in the amaran app, and so does the amaran P60c on the author's bench, which works. The rest are listed as *Untested*, with no promise either way. A report from anyone who runs one is welcome on an issue.",
+        "**Scope.** amble-home is built and tested for **amaran** lights with Home Assistant (decision 2026-12-01). The amaran app also pairs Aputure and SGC lights, and they share many of the same commands, so they may work: two Aputure models do (the Accent B7c and the MC). Two obey only the amaran app's own mesh address and ignore a box at its own: the MC Pro, which works once the experimental *Send as the amaran app* option is turned on (#22), and the MT Pro, which a user reports not working (#18) and which nobody has yet tried with that option. The cause is not known. It is not the Bluetooth module: both report BLE firmware 1.69 on BLE hardware 2.0 in the amaran app, and so does the amaran P60c on the author's bench, which works. The rest are listed as *Untested*, with no promise either way. A report from anyone who runs one is welcome on an issue.",
         "",
         "**How to read it.** amble-home speaks the mesh's generic light commands (on/off, brightness, color temperature, HSI color, green/magenta, status). An amaran fixture that the app table says supports one of those should work the same way the tested ones do: across the amaran range the protocol has not changed per model, only the capability flags. Effects, per-pixel control, gels and motion are app features and are not mapped (standing rule 3: the amaran app stays the source of truth for the mesh; HA scenes cover the rest).",
         "",
@@ -152,6 +153,7 @@ def main():
         "| Expected | an amaran light whose capability flags match a tested fixture; nobody has driven one through amble-home yet |",
         "| Untested | an Aputure or SGC light the amaran app can pair; its capability flags match a tested fixture, so it may work, but it is outside the range the project is built for and nobody has driven one |",
         "| **Reported not working** | a user reports the box cannot drive it; the note says what was seen and names the issue |",
+        "| **Works with the experimental option** | ignores a box that sends from its own address; obeys when *Send as the amaran app* is turned on under Advanced on the box's Edit page. The option is experimental and applies to every light on that box |",
         "| Unknown | the app table has no capability entry; the importer falls back to on/off and brightness |",
         "",
         "Counts: " + ", ".join(f"{k.replace('**', '')} {v}" for k, v in sorted(counts.items())) + f" ({len(rows)} fixtures).",
@@ -167,7 +169,7 @@ def main():
         "",
         "- **color (HSI)**: full color plus CCT; the P60c is this family and is tested.",
         "- **bi-color (CCT)**: warm-to-cool white only, some with green/magenta; the studio keys are this family.",
-        "- **pixel color**: tubes and bars with many pixels; amble-home drives them as one color (no per-pixel control). Nobody has driven one that works yet: the only one tried, the MT Pro, ignores the box's commands (#18), and so does the MC Pro, which is not a pixel light, so the family is probably not the cause.",
+        "- **pixel color**: tubes and bars with many pixels; amble-home drives them as one color (no per-pixel control). Nobody has driven one that works yet: the only one tried, the MT Pro, ignores the box's commands (#18). The MC Pro, which is not a pixel light, did the same until *Send as the amaran app* was turned on (#22), so the family is probably not the cause and that option is the thing to try.",
         "- **single color**: daylight-only COBs; on/off and brightness only.",
         "",
         "## Facts carried from the studio bridge (`docs/origin.md`)",
