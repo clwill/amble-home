@@ -206,6 +206,40 @@ export function normaliseMac(s) {
   return MAC_RE.test(mac) ? mac : null;
 }
 
+// amaran can return a fixture with an empty mac_address. Its node_name is
+// "<code>-<last three MAC bytes>" (a model code is five letters or digits: 401C5, 400V5),
+// and those three bytes are all the box's entity id uses (fixture.h); commands go by mesh
+// address. So a blank MAC is stood in for by 02:00:00 (locally administered: never a
+// manufacturer's) plus those bytes, and the entity id is the one the real MAC would give.
+// Only a missing, null or blank-string MAC is blank: anything else that is not a
+// well-formed MAC string is still refused, and so is a node_name that is not a string.
+const blankMac = (f) => f?.mac_address === undefined || f?.mac_address === null || (typeof f.mac_address === "string" && f.mac_address.trim() === "");
+export function fixtureMac(f) {
+  if (!blankMac(f)) return normaliseMac(f.mac_address);
+  if (typeof f?.node_name !== "string") return null;
+  const m = /^[0-9A-Za-z]{5}-([0-9A-Fa-f]{6})$/.exec(f.node_name.trim());
+  return m ? normaliseMac("020000" + m[1]) : null;
+}
+
+// One light can have two records, one with its MAC and one without (a light paired again).
+// The stand-in never equals the real MAC, so dedupe would see two fixtures clashing on an
+// id and keep the first, not the newest. A stand-in therefore takes the real MAC of a
+// record that shares its three bytes, and dedupe settles the pair as one MAC, newest first.
+// Two different lights can share those three bytes (an id clash: only one can be imported).
+// Then nothing says whose record the blank one is, so it adopts nothing and the clash
+// is settled as before.
+// `list` items carry `mac` and `_s` (true for a stand-in); `_s` is removed.
+function adoptRealMacs(list) {
+  const real = new Map();  // three bytes -> the one real MAC that has them, or null when two do
+  for (const f of list) {
+    if (f._s) continue;
+    const k = f.mac.slice(9);
+    real.set(k, real.has(k) && real.get(k) !== f.mac ? null : f.mac);
+  }
+  for (const f of list) { if (f._s && real.get(f.mac.slice(9))) f.mac = real.get(f.mac.slice(9)); delete f._s; }
+  return list;
+}
+
 const lowerKey = (k) => String(k ?? "").trim().toLowerCase();
 
 // A mesh identity is a non-empty string; anything else (missing, null, empty)
@@ -235,9 +269,9 @@ export function meshChoices(pack) {
       index: i + 1,
       // Counted the way toExtracted keeps them: duplicate MACs, duplicate addresses and id clashes once.
       fixtures: dedupe(
-        pack.fixtures.existing
-          .filter((f) => meshId(f) === id && parseInt(String(f.node_address), 10) >= 2 && normaliseMac(f.mac_address) !== null)
-          .map((f) => ({ mac: normaliseMac(f.mac_address), address: parseInt(String(f.node_address), 10), _t: Number(f.update_time) || 0 })),
+        adoptRealMacs(pack.fixtures.existing
+          .filter((f) => meshId(f) === id && parseInt(String(f.node_address), 10) >= 2 && fixtureMac(f) !== null)
+          .map((f) => ({ mac: fixtureMac(f), _s: blankMac(f), address: parseInt(String(f.node_address), 10), _t: Number(f.update_time) || 0 }))),
         (f) => f._t,
       ).kept.length,
       keysOk: HEX32.test(lowerKey(m.net_key)) && HEX32.test(lowerKey(m.app_key)),
@@ -262,16 +296,16 @@ export function toExtracted(pack, meshUuid, capsCfg) {
   for (const f of pack.fixtures.existing) {
     const address = parseInt(String(f.node_address), 10);
     const name = boxName(String(f.name ?? "").trim() || `Light ${address}`);
-    const mac = normaliseMac(f.mac_address);
+    const mac = fixtureMac(f);
     const fid = meshId(f);
     if (fid === null || !known.has(fid)) { skipped.push({ name, reason: "no mesh" }); continue; }
     if (fid !== meshUuid) continue;
     if (!(address >= 2)) { skipped.push({ name, reason: "bad address" }); continue; }
     if (!mac) { skipped.push({ name, reason: "bad MAC" }); continue; }
     const code = String(f.code ?? "").trim().toUpperCase();
-    fixtures.push({ mac, address, name, code, hwver: "", device_tag: undefined, caps: resolveCaps(capsCfg, code, ""), _t: Number(f.update_time) || 0 });
+    fixtures.push({ mac, _s: blankMac(f), address, name, code, hwver: "", device_tag: undefined, caps: resolveCaps(capsCfg, code, ""), _t: Number(f.update_time) || 0 });
   }
-  const { kept, dropped } = dedupe(fixtures, (f) => f._t);
+  const { kept, dropped } = dedupe(adoptRealMacs(fixtures), (f) => f._t);
   for (const { f, reason } of dropped) skipped.push({ name: f.name, reason });
   for (const f of kept) delete f._t;
   kept.sort((a, b) => a.address - b.address);

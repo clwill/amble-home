@@ -53,6 +53,7 @@ export async function fetchMesh(region, token) {
     fx("m1", 3, "AA:BB:CC:00:00:01", "Fixture One"),
     fx("m1", 5, "AA:BB:CC:00:00:03", "Fixture Three"),
     fx("m1", 7, "AA:BB:CC:00:0", "Broken Record"),
+    { ...fx("m1", 11, "", "Fixture Zero Mac"), node_name: "401C5-00000B" },  // empty MAC: stood in for from node_name
     { ...fx("m1", 9, "AA:BB:CC:00:00:03", "Fixture Three Again"), update_time: 1 },  // same MAC as Fixture Three, older: skipped
     { ...fx("m1", 5, "AA:BB:CC:00:00:05", "Fixture Five On Three's Address"), update_time: 1 },  // same address as Fixture Three, older: skipped
   ];
@@ -291,10 +292,10 @@ try {
   const rows = await page.$$eval("#rows tr", (t) => t.map((tr) => ({ n: tr.children[1].textContent, c: !!tr.querySelector("input")?.checked })));
   const ticked = rows.filter((r) => r.c).length;
   console.log(`      rows: ${rows.length}, pre-checked: ${ticked}`);
-  check(rows.length === 3 && ticked === 1 && rows[0].c, "fetch: 3 rows (2 fetched + 1 gone), the configured fixture pre-checked");
+  check(rows.length === 4 && ticked === 1 && rows[0].c && rows.some((r) => /Zero Mac/.test(r.n)), "fetch: 4 rows (3 fetched, one of them with an empty MAC, + 1 gone), the configured fixture pre-checked");
   const line = await text("#fixtures-msg");
-  check(/^Fetched 2 fixture\(s\) from your amaran account\. Check the ones this box should control, then Save\./.test(line), "fetch: fixtures line carries the result");
-  check(/Since the box was last saved: 1 new, 1 no longer in your account/.test(line), "fetch: change line present");
+  check(/^Fetched 3 fixture\(s\) from your amaran account\. Check the ones this box should control, then Save\./.test(line), "fetch: fixtures line carries the result");
+  check(/Since the box was last saved: 2 new, 1 no longer in your account/.test(line), "fetch: change line present");
   check(/3 records skipped: bad MAC ×1, duplicate MAC ×1, duplicate address ×1\./.test(line), "fetch: skipped line present, counts only (bad MAC, duplicate MAC, duplicate address)");
   check(!/Broken Record|Again|Five/.test(line), "fetch: skipped line names nothing");
   check(await page.$eval("#acct-form", (e) => !e.hidden), "fetch: form stays available");

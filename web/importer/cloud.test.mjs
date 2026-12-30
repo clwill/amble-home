@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { REGIONS, queryUrl, QUERY_CURSORS, loginViaBox, savedLogin, forgetSaved, settledStore, confirmsSaved, confirmsForgotten, fetchMesh, CloudError, userMessage, meshChoices, toExtracted, normaliseMac } from "./cloud.js";
+import { REGIONS, queryUrl, QUERY_CURSORS, loginViaBox, savedLogin, forgetSaved, settledStore, confirmsSaved, confirmsForgotten, fetchMesh, CloudError, userMessage, meshChoices, toExtracted, normaliseMac, fixtureMac } from "./cloud.js";
 import { toImportPayload } from "./importer.js";
 
 const okJson = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
@@ -260,6 +260,75 @@ test("normaliseMac", () => {
   assert.equal(normaliseMac("aabbcc8dedb3"), "AA:BB:CC:8D:ED:B3");
   assert.equal(normaliseMac(" aa:bb:cc:8d:ed:b3 "), "AA:BB:CC:8D:ED:B3");
   assert.equal(normaliseMac("AA:BB:CC:00:00:0"), null); assert.equal(normaliseMac(undefined), null);
+});
+
+test("a blank MAC is stood in for from node_name, keeping the entity id", () => {
+  assert.equal(fixtureMac({ mac_address: "", node_name: "04005-0A0B0C" }), "02:00:00:0A:0B:0C");
+  assert.equal(fixtureMac({ mac_address: null, node_name: "400c5-1a2b3c" }), "02:00:00:1A:2B:3C");
+  assert.equal(fixtureMac({ mac_address: " ", node_name: "400V5-0A1B2C" }), "02:00:00:0A:1B:2C");  // model codes are not all hex
+  assert.equal(fixtureMac({ mac_address: "AABBCC8DEDB3", node_name: "401C5-000001" }), "AA:BB:CC:8D:ED:B3");
+  assert.equal(fixtureMac({ mac_address: "bad", node_name: "04005-0A0B0C" }), null);
+  for (const node_name of ["", undefined, "04005-", "amaran-0A0B0C", "04005-0A0B0", "04005-0A0B0G"]) assert.equal(fixtureMac({ mac_address: "", node_name }), null);
+  const d = { meshs: { existing: [mesh("m1")] }, fixtures: { existing: [fx("m1", 3, "AA:BB:CC:00:00:01", "Real"), { ...fx("m1", 4, "", "Blank"), node_name: "04005-0A0B0C" }] } };
+  assert.equal(meshChoices(d)[0].fixtures, 2);
+  const r = toExtracted(d, "m1", caps);
+  assert.deepEqual(r.skipped, []);
+  assert.deepEqual(toImportPayload(r).fixtures.map((f) => [f.mac, f.address]), [["AA:BB:CC:00:00:01", 3], ["02:00:00:0A:0B:0C", 4]]);
+});
+
+test("a blank MAC falls back only for a missing, null or blank string; other types are refused, never thrown on", () => {
+  assert.equal(fixtureMac({ node_name: "04005-0A0B0C" }), "02:00:00:0A:0B:0C");  // property omitted
+  const hostile = { toString: null };
+  for (const mac_address of [[], [""], 0, false, {}, hostile]) assert.equal(fixtureMac({ mac_address, node_name: "04005-0A0B0C" }), null);
+  for (const node_name of [["04005-0A0B0C"], 12345, {}, hostile, null]) assert.equal(fixtureMac({ mac_address: "", node_name }), null);
+  const d = { meshs: { existing: [mesh("m1")] }, fixtures: { existing: [
+    fx("m1", 3, "AA:BB:CC:00:00:01", "Real"),
+    { ...fx("m1", 4, [], "ArrayMac"), node_name: "04005-0A0B0C" },
+    { ...fx("m1", 5, "", "ArrayName"), node_name: ["04005-0A0B0D"] },
+    { ...fx("m1", 6, hostile, "HostileMac"), node_name: hostile },
+  ] } };
+  assert.equal(meshChoices(d)[0].fixtures, 1);
+  const r = toExtracted(d, "m1", caps);
+  assert.deepEqual(r.skipped.map((s) => s.reason), ["bad MAC", "bad MAC", "bad MAC"]);
+  assert.deepEqual(r.fixtures.map((f) => f.address), [3]);
+});
+
+test("a blank-MAC record and a real-MAC record of one light are one MAC: the newest wins in either order", () => {
+  const old = { ...fx("m1", 3, "", "Old"), node_name: "04005-0A0B0C", update_time: 1 };
+  const cur = { ...fx("m1", 9, "AA:BB:CC:0A:0B:0C", "New"), update_time: 2 };
+  for (const list of [[old, cur], [cur, old]]) {
+    const d = { meshs: { existing: [mesh("m1")] }, fixtures: { existing: list } };
+    assert.equal(meshChoices(d)[0].fixtures, 1);
+    const r = toExtracted(d, "m1", caps);
+    assert.deepEqual(r.fixtures.map((f) => [f.mac, f.address, f.name]), [["AA:BB:CC:0A:0B:0C", 9, "New"]]);
+    assert.deepEqual(r.skipped, [{ name: "Old", reason: "duplicate MAC" }]);
+    assert.ok(r.fixtures.every((f) => !("_s" in f) && !("_t" in f)));
+  }
+  // The blank record is the newer one: it wins, and carries the real MAC it adopted.
+  const newer = { ...old, name: "Newer", update_time: 3 };
+  const r = toExtracted({ meshs: { existing: [mesh("m1")] }, fixtures: { existing: [cur, newer] } }, "m1", caps);
+  assert.deepEqual(r.fixtures.map((f) => [f.mac, f.address, f.name]), [["AA:BB:CC:0A:0B:0C", 3, "Newer"]]);
+  // Two real MACs sharing three bytes are still two lights clashing on an id.
+  const r2 = toExtracted({ meshs: { existing: [mesh("m1")] }, fixtures: { existing: [cur, fx("m1", 5, "11:22:33:0A:0B:0C", "Other")] } }, "m1", caps);
+  assert.deepEqual(r2.skipped, [{ name: "Other", reason: "id clash" }]);
+});
+
+test("a blank-MAC record adopts nothing when two different lights share its three bytes", () => {
+  const a = { ...fx("m1", 3, "11:22:33:0A:0B:0C", "A"), update_time: 5 };
+  const bOld = { ...fx("m1", 7, "", "B old"), node_name: "04005-0A0B0C", update_time: 1 };
+  const b = { ...fx("m1", 9, "AA:BB:CC:0A:0B:0C", "B"), update_time: 2 };
+  const d = { meshs: { existing: [mesh("m1")] }, fixtures: { existing: [a, bOld, b] } };
+  assert.equal(meshChoices(d)[0].fixtures, 1);
+  const r = toExtracted(d, "m1", caps);
+  assert.deepEqual(r.fixtures.map((f) => [f.mac, f.address, f.name]), [["11:22:33:0A:0B:0C", 3, "A"]]);
+  assert.deepEqual(r.skipped, [{ name: "B old", reason: "id clash" }, { name: "B", reason: "id clash" }]);
+  // No record ever carries one light's MAC with another's address, in any order.
+  for (const list of [[bOld, a, b], [b, bOld, a], [bOld, b, a]]) {
+    const x = toExtracted({ meshs: { existing: [mesh("m1")] }, fixtures: { existing: list } }, "m1", caps);
+    assert.equal(x.fixtures.length, 1);
+    const [f] = x.fixtures;
+    assert.ok((f.mac === a.mac_address && f.address === 3) || (f.mac === b.mac_address && f.address === 9) || (f.mac === "02:00:00:0A:0B:0C" && f.address === 7));
+  }
 });
 
 test("meshChoices counts usable fixtures per existing mesh and flags bad keys", () => {
