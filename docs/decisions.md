@@ -4,6 +4,20 @@ Durable rationale for amble-home. Check here before questioning why something is
 
 ---
 
+## 2026-12-30 — A light amaran lists without a MAC gets a stand-in MAC, not a place on the skipped list
+
+**Decision (Claude, implementation; issue #24).** When amaran's account answer carries an empty `mac_address` for a light, the account door builds a stand-in: `02:00:00` plus the last three MAC bytes, which the same record carries at the end of `node_name` (`<model code>-<three bytes>`). The box stores that as the light's MAC.
+
+**Why.** The box uses a MAC for two things only: the Home Assistant entity id (the last three bytes) and spotting duplicate records. Commands go by mesh address. So the stand-in changes nothing on the mesh and gives the entity id the real MAC would give; if the real MAC turns up later, or the light is imported through the database door, the entity id is the same and Home Assistant sees the same light. `02` marks a locally administered address, which no manufacturer's MAC can be. When the same light also has a record with its real MAC, the stand-in takes the real one, so the usual newest-record rule settles the pair.
+
+**Consequence to remember.** A MAC stored on a box is no longer always a hardware MAC. Anything that later needs the full MAC (not just its last three bytes) must allow for `02:00:00` stand-ins.
+
+**Rejected.** *Keep skipping:* an account where most lights have no MAC is unusable through the account door. *Change the firmware to key lights on something else:* a new saved-data layout and new entity ids for every existing user, for no gain. *Use `device_uuid` or the mesh address for the id:* the entity id would differ from the one the real MAC gives, so a light would become a new entity in Home Assistant the day its MAC appeared.
+
+**Revisit if** a report shows a `node_name` that does not end in the light's last three MAC bytes, or amaran starts returning empty MACs with an empty `node_name` as well.
+
+---
+
 ## 2026-12-07 — An experimental option lets a box send as the amaran app; off by default, the box's own address stays the rule
 
 **Decision (Chris, on #22, 2026-12-06).** The box's Edit page gains an *Advanced (experimental)* section with one checkbox, *Send as the amaran app*. With it on, the box runs its mesh node at the amaran app's address instead of its own; with it off, which is the default and what every existing box keeps, nothing changes. It applies to the whole box, takes a restart, and is a stored setting a full erase removes. This amends the 2026-10-27 decision (every box is its own mesh node at its own address) and uses the revisit clause of 2026-12-01: sending as the app is no longer refused outright, it is a warned choice on the box's own page. The project's scope does not change: amaran lights are what is promised, and this option is how an Aputure light that needs it can be tried.
