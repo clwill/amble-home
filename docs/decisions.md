@@ -10,6 +10,8 @@ Durable rationale for amble-home. Check here before questioning why something is
 
 **Why.** The box uses a MAC for two things only: the Home Assistant entity id (the last three bytes) and spotting duplicate records. Commands go by mesh address. So the stand-in changes nothing on the mesh and gives the entity id the real MAC would give; if the real MAC turns up later, or the light is imported through the database door, the entity id is the same and Home Assistant sees the same light. `02` marks a locally administered address, which no manufacturer's MAC can be. When the same light also has a record with its real MAC, the stand-in takes the real one, so the usual newest-record rule settles the pair.
 
+**Where empty MACs come from** (the reporter, on #24): lights first paired in the Sidus Link app on an iPad and later moved to the amaran app. iOS and iPadOS do not let an app read a Bluetooth hardware address, so the record never had one; lights paired from a Mac did. Expect this for anyone who paired from an iPhone or iPad.
+
 **Consequence to remember.** A MAC stored on a box is no longer always a hardware MAC. Anything that later needs the full MAC (not just its last three bytes) must allow for `02:00:00` stand-ins.
 
 **Rejected.** *Keep skipping:* an account where most lights have no MAC is unusable through the account door. *Change the firmware to key lights on something else:* a new saved-data layout and new entity ids for every existing user, for no gain. *Use `device_uuid` or the mesh address for the id:* the entity id would differ from the one the real MAC gives, so a light would become a new entity in Home Assistant the day its MAC appeared.

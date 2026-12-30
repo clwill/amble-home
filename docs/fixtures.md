@@ -1,6 +1,6 @@
 # Fixture support matrix
 
-Generated 2026-12-07 by `tools/fixture-matrix.py` from the amaran Desktop app's own tables (`product.json`, `fixture_config.json`, app bundle v1.1.03). Regenerate after an app update or a new test; edit the `TESTED` table in the script, never this file.
+Generated 2026-12-30 by `tools/fixture-matrix.py` from the amaran Desktop app's own tables (`product.json`, `fixture_config.json`, app bundle v1.1.03). Regenerate after an app update or a new test; edit the `TESTED` table in the script, never this file.
 
 **Scope.** amble-home is built and tested for **amaran** lights with Home Assistant (decision 2026-12-01). The amaran app also pairs Aputure and SGC lights, and they share many of the same commands, so they may work: two Aputure models do (the Accent B7c and the MC). Two obey only the amaran app's own mesh address and ignore a box at its own: the MC Pro, which works once the experimental *Send as the amaran app* option is turned on (#22), and the MT Pro, which a user reports not working (#18) and which nobody has yet tried with that option. The cause is not known. It is not the Bluetooth module: both report BLE firmware 1.69 on BLE hardware 2.0 in the amaran app, and so does the amaran P60c on the author's bench, which works. The rest are listed as *Untested*, with no promise either way. A report from anyone who runs one is welcome on an issue.
 
@@ -17,7 +17,7 @@ Generated 2026-12-07 by `tools/fixture-matrix.py` from the amaran Desktop app's 
 | **Works with the experimental option** | ignores a box that sends from its own address; obeys when *Send as the amaran app* is turned on under Advanced on the box's Edit page. The option is experimental and applies to every light on that box |
 | Unknown | the app table has no capability entry; the importer falls back to on/off and brightness |
 
-Counts: Production 7, Reported not working 1, Tested 6, Works with the experimental option 1, Expected 34, Unknown 14, Untested 31 (94 fixtures).
+Counts: Production 7, Reported not working 1, Tested 7, Works with the experimental option 1, Expected 33, Unknown 14, Untested 31 (94 fixtures).
 
 | Brand | Series | Model | Code | HW | Family | amble-home maps | Not mapped | Status | Note |
 |---|---|---|---|---|---|---|---|---|---|
@@ -46,7 +46,7 @@ Counts: Production 7, Reported not working 1, Tested 6, Works with the experimen
 | amaran | COB Lights | amaran Ray 360c | 40185 | 1.0 | color (HSI) | on/off, brightness, CCT 2300–10000 K, HSI color, green/magenta | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | amaran | COB Lights | amaran Ray 60c | 40145 | 1.0 | color (HSI) | on/off, brightness, CCT 2300–10000 K, HSI color, green/magenta | effects | **Production** | studio Ray 60c; paired in the amaran app, imported through the account door on the running production box, then from HA on/off, brightness 1–100 %, CCT 2300–10000 K and HSI colors, each read back from the fixture; green/magenta sent; 2026-11-16 |
 | amaran | COB Lights | amaran Ray 660c | 401A5 | 1.0 | color (HSI) | on/off, brightness, CCT 2300–10000 K, HSI color, green/magenta | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
-| amaran | LED Mats | amaran F21c | 400C5 | 1.0 | color (HSI) | on/off, brightness, CCT 2500–7500 K, HSI color, green/magenta | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
+| amaran | LED Mats | amaran F21c | 400C5 | 1.0 | color (HSI) | on/off, brightness, CCT 2500–7500 K, HSI color, green/magenta | effects | **Tested** | reported by a user (#24, 2026-12-30): release 1.2.1, imported through the account door, works from the box and from Home Assistant; no per-function read-back was reported |
 | amaran | LED Mats | amaran F21x | 400B5 | 1.0 | bi-color (CCT) | on/off, brightness, CCT 2500–7500 K | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | amaran | LED Mats | amaran F22c | 400E5 | 1.0 | color (HSI) | on/off, brightness, CCT 2500–7500 K, HSI color, green/magenta | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
 | amaran | LED Mats | amaran F22x | 400D5 | 1.0 | bi-color (CCT) | on/off, brightness, CCT 2500–7500 K | effects | Expected | same mesh protocol and capability flags as a tested fixture; not yet driven |
